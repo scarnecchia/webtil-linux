@@ -166,7 +166,30 @@ source in that repository and its npm package),
 
 ## Guest packages shipped in the distro image
 
-PENDING: fixtures/guest-packages.json is not pinned yet.
+Pinned from a booted guest (2026-12-02, alpine.erofs pinned image (installed db sha256:68f1437e0539a2e2)): 18 packages.
+License source delivery: every GPL-licensed package below is delivered
+as source in the corresponding-source release (see next section).
+
+| Package | Version | License |
+| --- | --- | --- |
+| alpine-baselayout | 3.7.2-r1 | GPL-2.0-only |
+| alpine-baselayout-data | 3.7.2-r1 | GPL-2.0-only |
+| alpine-keys | 2.6-r0 | MIT |
+| alpine-release | 3.24.4-r0 | MIT |
+| apk-tools | 3.0.9-r0 | GPL-2.0-only |
+| busybox | 1.37.0-r31 | GPL-2.0-only |
+| busybox-binsh | 1.37.0-r31 | GPL-2.0-only |
+| ca-certificates-bundle | 20261020-r0 | MPL-2.0 AND MIT |
+| doas | 6.8.2-r8 | ISC |
+| doas-sudo-shim | 0.2.0-r0 | ISC |
+| libapk | 3.0.9-r0 | GPL-2.0-only |
+| libcrypto3 | 3.5.9-r0 | Apache-2.0 |
+| libssl3 | 3.5.9-r0 | Apache-2.0 |
+| musl | 1.2.6-r3 | MIT |
+| musl-utils | 1.2.6-r3 | MIT AND BSD-2-Clause AND GPL-2.0-or-later |
+| scanelf | 1.3.9-r1 | GPL-2.0-only |
+| ssl_client | 1.37.0-r31 | GPL-2.0-only |
+| zlib | 1.3.2-r1 | Zlib |
 
 ## Corresponding-source release (GPL compliance)
 
