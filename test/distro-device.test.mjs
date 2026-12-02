@@ -36,7 +36,7 @@ test('read fans out multi-view requests contiguously', () => {
 });
 
 test('the first 64 KiB head read pattern works on a large device', async () => {
-  const bytes = await readFile(join(ROOT, '.cache/alpine.erofs'));
+  const bytes = await readFile(join(ROOT, '.cache/guest-image/alpine.erofs'));
   const device = new MemoryBlockDevice(bytes);
   const head = new Uint8Array(65536);
   device.read(0, [head]);
@@ -62,8 +62,8 @@ test('writes are refused and reads complete synchronously', () => {
 });
 
 test('the real pinned distro image stays a valid device', async () => {
-  const bytes = await readFile(join(ROOT, '.cache/alpine.erofs'));
-  assert.equal(bytes.length, 4046848);
+  const bytes = await readFile(join(ROOT, '.cache/guest-image/alpine.erofs'));
+  assert.equal(bytes.length, 4206592);
   assert.equal(bytes.length % 512, 0);
   const device = new MemoryBlockDevice(bytes);
   assert.equal(device.size, bytes.length);

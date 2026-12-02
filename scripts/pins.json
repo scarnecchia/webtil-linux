@@ -25,10 +25,63 @@
   },
   "distro": {
     "name": "alpine",
-    "url": "https://github.com/pithings/unkernel/releases/download/v0.3.0-261130-3ef745b/alpine.erofs",
-    "tag": "v0.3.0-261130-3ef745b",
-    "sha256": "b7f5c84d35dbcb999a8b59e57928fc3411e5f153d7cbf8422dd8efee60da15af",
-    "size": 4046848
+    "builder": "scripts/build-guest-image.mjs",
+    "upstreamRecipe": "unkernel guest/distro/alpine/build.sh (pinned source archive) with dfrotz and Zork I added",
+    "size": 4206592,
+    "sha256": "0a76be9e695adecedc829d0b4d6daea9f5c7a82e1954f03a15764012e8bd1fdb",
+    "minirootfs": {
+      "name": "alpine-minirootfs-3.24.4-aarch64.tar.gz",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/alpine-minirootfs-3.24.4-aarch64.tar.gz",
+      "size": 4029843,
+      "sha256": "4b14c18f7e90a063b61462ea1462a5732c154bf6adad594974fe6487cd98a8de"
+    },
+    "apks": [
+      {
+        "file": "doas-6.8.2-r8.apk",
+        "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/doas-6.8.2-r8.apk",
+        "size": 17552,
+        "sha256": "7d35ce1a0a76de43f7621e2099e45bfd83e6d8cf667db657633ab1f374d05f72"
+      },
+      {
+        "file": "doas-sudo-shim-0.2.0-r0.apk",
+        "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/doas-sudo-shim-0.2.0-r0.apk",
+        "size": 3265,
+        "sha256": "731e5a2b9e564c66c10fa98f5db2dc8f8c55ae31017ec5068744d31116691822"
+      }
+    ],
+    "apkStatic": {
+      "name": "apk-tools-static-3.0.11-r0.apk (x86_64)",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/apk-tools-static-3.0.11-r0.apk",
+      "size": 2229759,
+      "sha256": "4723d45bde5855ed0981547e92c17f4f0328f79fbdfda4aa47d769b9e03ff397"
+    },
+    "games": {
+      "dfrotz": {
+        "path": "/usr/bin/dfrotz",
+        "size": 173576,
+        "sha256": "62325c661961efed7cf3d1ff161fb74c7e889d821dbdad4d87883e86591258aa",
+        "recipe": "make dfrotz SOUND_TYPE=none CC='zig cc -target aarch64-linux-musl -mcpu=generic -static -O2 -s' (from the pinned frotz source; cache at .cache/dfrotz)"
+      },
+      "zork1": {
+        "url": "http://www.infocom-if.org/downloads/zork1.zip",
+        "size": 82160,
+        "sha256": "645027fb189ba8fd30daecca609e68e2bf2337b76e7b4f925ccf58778f3eac40",
+        "member": "DATA/ZORK1.DAT",
+        "dataSize": 92160,
+        "dataSha256": "0ae5ac229e79094ff368b6669356444af0f35e21d862a1baaa546989085c15fd",
+        "path": "/usr/games/zork1.z3",
+        "wrapperPath": "/usr/bin/zork",
+        "license": "Activision EULA carried verbatim in licenses/zork1-EULA.txt"
+      }
+    },
+    "tools": {
+      "zig": "0.17.0",
+      "erofsUtils": {
+        "version": "v1.8.10",
+        "url": "https://git.kernel.org/pub/scm/linux/kernel/git/xiang/erofs-utils.git",
+        "note": "host build tool, not distributed: ./autogen.sh && ./configure --enable-lz4 --enable-zstd && make install; pass its prefix's bin via EROFS_MKFS when not on PATH"
+      }
+    }
   },
   "xterm": {
     "name": "@xterm/xterm",
@@ -65,5 +118,14 @@
         "sha256": "2d87e1bddc73be9111de8beee5370c3bb7aac9c94e18e6f245f02ca741ef1769"
       }
     }
+  },
+  "frotz": {
+    "version": "2.55",
+    "url": "https://gitlab.com/DavidGriffith/frotz/-/archive/2.55/frotz-2.55.tar.gz",
+    "size": 444588,
+    "sha256": "a8c4c4d79a2aa9b39e0efbbd3e0803f1dc5ef36f75f2c2945e295d190575eb09",
+    "integrity": "sha512-jDNEbUwf9jApaadKRzUvGKnk1oa6aXFVeoliZNgIRzb/PUBrxECpcK3oFYHBy5eIkeTwOD1lZSmkMuoayjltlw==",
+    "license": "GPL-2.0-or-later",
+    "upstream": "https://davidgriffith.gitlab.io/frotz/"
   }
 }

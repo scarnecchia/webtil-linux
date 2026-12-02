@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { buildGuestImage } from './build-guest-image.mjs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const PART_LIMIT = 4.5 * 1024 * 1024;
@@ -102,9 +103,12 @@ This tile distributes, entirely inside the tile:
 - the unkernel WebAssembly kernel (dist/unkernel.wasm, unmodified from the
   pinned npm package) — GPL-2.0-only for the kernel bundle (Linux, BusyBox,
   kwemu), MIT for the SDK files (dist/web.mjs, dist/_chunks/core.mjs);
-- the Alpine Linux distro image distros/alpine.erofs built and published by
-  the unkernel project (GPL-2.0-only kernel components and Alpine packages
-  inside);
+- the Alpine Linux guest image distros/alpine.erofs, built in this
+  repository from Alpine's pinned aarch64 minirootfs and the unkernel
+  project's guest overlay and sources (GPL-2.0-only kernel components and
+  Alpine packages inside), with dfrotz added (GPL-2.0-or-later, built from
+  the pinned frotz source) and the Zork I story file (Activision's free
+  download; its EULA ships verbatim at licenses/zork1-EULA.txt);
 - @xterm/xterm and @xterm/addon-fit (MIT), vendored under vendor/xterm/.
 
 The complete corresponding source for every GPL-licensed component in this
@@ -141,11 +145,14 @@ async function writeSourceManifest(pins, thirdPartyText) {
   const k = pins.unkernel;
   lines.push(`| unkernel SDK | MIT | npm ${k.name ?? 'unkernel'}@${k.version} (${k.url}) | /unkernel/web.mjs, /unkernel/_chunks/core.mjs | sha256 ${k.files['dist/web.mjs'].sha256.slice(0, 16)}… + per-file pins |`);
   lines.push(`| unkernel kernel bundle | GPL-2.0-only (bundle) | npm unkernel@${k.version} (${k.url}) | /unkernel/parts/unkernel.wasm.*.part (reassembled) | sha256 ${k.files['dist/unkernel.wasm'].sha256} |`);
-  lines.push(`| Alpine distro image | Alpine packages (see guest inventory) | GitHub release ${pins.distro.tag} (${pins.distro.url}) | /distros/alpine.erofs | sha256 ${pins.distro.sha256} |`);
+  lines.push(`| Alpine guest image | Alpine packages (see guest inventory); dfrotz GPL-2.0-or-later; Zork I per its EULA notice | built by ${pins.distro.builder} (${pins.distro.upstreamRecipe}) | /distros/alpine.erofs | sha256 ${pins.distro.sha256} |`);
   const x = pins.xterm;
   lines.push(`| ${x.name} | MIT | npm ${x.name}@${x.version} (${x.url}) | /vendor/xterm/xterm.mjs, /vendor/xterm/xterm.css | sha256 ${x.files['lib/xterm.mjs'].sha256.slice(0, 16)}… |`);
   const a = pins.addonFit;
   lines.push(`| ${a.name} | MIT | npm ${a.name}@${a.version} (${a.url}) | /vendor/xterm/addon-fit.mjs | sha256 ${a.files['lib/addon-fit.mjs'].sha256.slice(0, 16)}… |`);
+  const g = pins.distro.games;
+  lines.push(`| dfrotz (frotz ${pins.frotz.version}, dumb interface, sound disabled) | GPL-2.0-or-later | built from the pinned frotz source (${pins.frotz.url}) | /distros/alpine.erofs (in-image /usr/bin/dfrotz) | sha256 ${g.dfrotz.sha256} |`);
+  lines.push(`| Zork I story file (DATA/ZORK1.DAT) | Activision EULA (verbatim at licenses/zork1-EULA.txt) | ${g.zork1.url} | /distros/alpine.erofs (in-image /usr/games/zork1.z3) | sha256 ${g.zork1.dataSha256} |`);
   lines.push('');
   lines.push('## Upstream components of the kernel bundle (from the pinned THIRD-PARTY inventory)');
   lines.push('');
@@ -205,7 +212,7 @@ async function writeSourceManifest(pins, thirdPartyText) {
   lines.push('## Build provenance');
   lines.push('');
   lines.push('- `dist/unkernel.wasm`: unmodified `dist/unkernel.wasm` from the pinned npm tarball (split for delivery; bytes otherwise untouched).');
-  lines.push('- `distros/alpine.erofs`: the upstream-built release image for the pinned unkernel tag, not a local rebuild.');
+  lines.push('- `distros/alpine.erofs`: built deterministically by scripts/build-guest-image.mjs from the pinned Alpine minirootfs, the unkernel source archive (its guest overlay, glimmer and README recipe), the pinned doas packages, a cross-built dfrotz, and the pinned Zork I story file; fixed UUID and epoch, verified by fsck.erofs and an extraction diff, byte-identical across rebuilds (check-tile.mjs --repro).');
   lines.push('- Tile app files (tile-src/): this repository, BSD-0-style permissive intent, credited in README.md.');
   lines.push('');
   const target = join(ROOT, 'SOURCE-MANIFEST.md');
@@ -228,13 +235,14 @@ export async function buildTile(output = join(ROOT, 'dist-tile')) {
     ['unkernel', pins.unkernel, `unkernel-${pins.unkernel.version}.tgz`],
     ['xterm', pins.xterm, `xterm-${pins.xterm.version}.tgz`],
     ['addonFit', pins.addonFit, `addon-fit-${pins.addonFit.version}.tgz`],
+    ['frotz', pins.frotz, `frotz-${pins.frotz.version}.tar.gz`],
+    ['zork1', pins.distro.games.zork1, 'zork1.zip'],
   ];
   const archives = {};
   for (const [key, source, cacheName] of sources) {
+    if (source === undefined || source === null) throw new Error(`missing pin: ${key}`);
     archives[key] = await pinnedBytes(source, cacheName, `${source.name ?? key} tarball`);
   }
-  const distro = await pinnedBytes(pins.distro, 'alpine.erofs', 'alpine.erofs distro image');
-
   const staging = await mkdtemp(join(tmpdir(), 'webtil-linux-build-'));
   try {
     // Extract from private copies of the verified bytes so a concurrent cache
@@ -261,7 +269,9 @@ export async function buildTile(output = join(ROOT, 'dist-tile')) {
         }
       }
     }
-    const distroBytes = distro.bytes;
+    // The guest image is rebuilt (or cache-verified) by its deterministic
+    // builder, which aborts unless the bytes match pins.distro.
+    const distroBytes = await readFile(await buildGuestImage());
 
     const target = resolve(output);
     if (target === ROOT || !target.startsWith(`${ROOT}/`)) throw new Error('output must be a child of the project directory');
@@ -294,6 +304,16 @@ export async function buildTile(output = join(ROOT, 'dist-tile')) {
     await copyFile(join(extracted.unkernel, 'THIRD-PARTY.md'), join(target, 'licenses/THIRD-PARTY.md'));
     await copyFile(join(extracted.xterm, 'LICENSE'), join(target, 'licenses/xterm-MIT.txt'));
     await copyFile(join(extracted.addonFit, 'LICENSE'), join(target, 'licenses/addon-fit-MIT.txt'));
+    // dfrotz carries frotz's GPL-2.0 text; Zork I ships Activision's
+    // verbatim README (the EULA the free download came with) plus a
+    // provenance header naming the pinned zip.
+    const frotzCopying = execFileSync('tar', ['-xOzf', privateArchives.frotz, `frotz-${pins.frotz.version}/COPYING`], { maxBuffer: 1024 * 1024 });
+    await writeFile(join(target, 'licenses/dfrotz-GPL-2.0.txt'), frotzCopying);
+    const zorkReadme = execFileSync('unzip', ['-p', privateArchives.zork1, 'README.TXT'], { maxBuffer: 1024 * 1024 });
+    await writeFile(join(target, 'licenses/zork1-EULA.txt'), Buffer.concat([
+      Buffer.from(`Zork I story file provenance: ${pins.distro.games.zork1.url}\nzip sha256 ${pins.distro.games.zork1.sha256}; the zip's README.TXT follows, verbatim:\n\n`),
+      zorkReadme,
+    ]));
     await writeFile(join(target, 'licenses/SOURCE-CODE.txt'), SOURCE_CODE_NOTICE);
 
     const manifest = {

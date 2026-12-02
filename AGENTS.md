@@ -4,11 +4,11 @@ Last verified: 2026-12-02
 
 ## Purpose and layout
 
-This proof of concept boots Alpine Linux on the unkernel WASM kernel (`unkernel@0.3.0-261130-3ef745b`) inside a self-contained Web Tile, with an xterm.js terminal.
+This proof of concept boots Alpine Linux on the unkernel WASM kernel (`unkernel@0.3.0-261130-3ef745b`) inside a self-contained Web Tile, with an xterm.js terminal and Zork I playable through dfrotz.
 This is a second, independent tile. Never modify the sibling `webtilR` repository, its tile record `ing.dasl.masl/3n3nl2mslmc2t`, or its post `3n3nmi2zht22h`.
 
 - `tile-src/`: app files, the module worker at `/linux/linux-worker.js`, and the in-memory distro device.
-- `scripts/`: build/check/serve/publish/post helpers and `capture-guest-inventory.mjs` for capturing the booted guest's installed packages.
+- `scripts/`: build/check/serve/publish/post helpers, `build-guest-image.mjs` (with `guest-image/tar-stage.py`) for the deterministic guest image, and `capture-guest-inventory.mjs` for capturing the booted guest's installed packages.
 - `scripts/pins.json`: immutable runtime source URLs, versions, sizes, and checksums.
 - `dist-tile/`: generated public resources. Keep credentials and development files outside this directory.
 - `test/`: device, build, publication, compliance, and Playwright tests under the replicated tile policy.
@@ -39,6 +39,9 @@ Keep the runtime pinned through `scripts/pins.json` and the package lock. Verify
 Keep each resource at or below 4.5 MiB and the aggregate tile within 25 MiB. Build, checker, and publisher enforce these limits; publisher preflight includes `manifest.json` and rejects symlinks and non-regular entries.
 Deliver the kernel to `createKernel` as reassembled, SHA-256-verified **bytes**, never through the SDK's bundled kernel URL fetch, which exceeds the per-resource cap.
 Fetch the distro image whole and serve it through the read-only in-memory `MemoryBlockDevice` (`BlockDevice` interface), never through an HTTP Range-backed distro URL.
+Build the guest image only through the deterministic `scripts/build-guest-image.mjs` from its pinned inputs (minirootfs, unkernel source archive, doas apks, dfrotz binary, Zork I zip); any hash mismatch aborts, and `check-tile.mjs --repro` requires byte-identical rebuilds.
+dfrotz is cross-built from the pinned frotz source with upstream's guest compiler recipe (`zig cc -target aarch64-linux-musl -mcpu=generic -static -O2 -s`, sound disabled) and pinned as `distro.games.dfrotz`; rebuild it only with that recipe.
+Zork I's story file is installed verbatim from the pinned Activision free-download zip; its README.TXT end-user license ships verbatim at `licenses/zork1-EULA.txt` alongside the GPL texts.
 Use the tile's own file-backed module worker at `/linux/linux-worker.js`; blob workers and the SDK's `worker: true` mode are outside this design.
 Keep guest networking disabled: no network adapter or network access in the guest. Guest state resets on reload.
 Run `checkSupport()` on the main thread before creating the worker or fetching the kernel. Unsupported browsers get a clearly non-live fallback.

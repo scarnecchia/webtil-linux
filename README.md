@@ -16,16 +16,16 @@ This is the author's second, independent tile. The first is webtilR, which runs 
    cat /etc/alpine-release
    ```
 
-The verified public tile reports `Linux unkernel 7.3.4+ ... aarch64` and Alpine `3.24.4`. Typed commands work there.
+The verified public tile reports `Linux unkernel 7.3.4+ ... aarch64` and Alpine `3.24.4`. Typed commands work there. The guest ships Zork I: type `zork` to play it.
 
 Older browsers show an explicit unsupported card.
 
 ### Download size and limits
 
-The first load downloads about 19 MB: 18.02 MiB across 22 resources.
+The first load downloads about 19 MB: 18.19 MiB across 25 resources.
 
 - The kernel uses three parts, each capped at 4.5 MiB. The loader reassembles them with SHA-256 verification.
-- The loader fetches the whole 3.86 MiB Alpine image and serves it from memory.
+- The loader fetches the whole 4.01 MiB Alpine image and serves it from memory.
 - The tile also includes vendored xterm.js files and licenses.
 
 The guest has no network access. Package installs with `apk` fail.
@@ -34,7 +34,7 @@ Guest state resets when you reload the tile. To stop a runaway command, close th
 
 ## Developer setup
 
-Use Node.js and npm from the repository root. Install the locked dependencies, then build and check the tile:
+Use Node.js and npm from the repository root. Install the locked dependencies, then build and check the tile. Building runs the guest-image builder, which needs `zig`, `unzip`, `python3`, and `mkfs.erofs` (erofs-utils 1.8.10 or newer with zstd); set `EROFS_MKFS` when `mkfs.erofs` is not on `PATH`:
 
 ```sh
 npm ci
@@ -86,7 +86,7 @@ npx @dasl/atile bundle dist-tile out.tile
 
 ### Runtime
 
-The tile pins `unkernel@0.3.0-261130-3ef745b` and the `alpine.erofs` image for Alpine Linux 3.24.4.
+The tile pins `unkernel@0.3.0-261130-3ef745b` and builds the `alpine.erofs` guest image (Alpine Linux 3.24.4) deterministically with `scripts/build-guest-image.mjs` from pinned inputs.
 
 unkernel compiles Linux 7.3.4 into a single WebAssembly (WASM) module. kwemu emulates the aarch64 user space. JSPI supports task switches.
 
@@ -98,7 +98,9 @@ The kernel bundle is the unmodified `dist/unkernel.wasm` from the pinned npm pac
 | --- | --- | --- |
 | unkernel SDK | `web.mjs`, `_chunks/core.mjs` | MIT |
 | Kernel bundle | Linux 7.3.4 and BusyBox 1.37.0 | GPL-2.0-only |
-| Alpine image | `alpine.erofs` | Upstream-built release image for the pinned unkernel tag |
+| Alpine guest image | `alpine.erofs`, built by `scripts/build-guest-image.mjs` | Alpine 3.24.4 minirootfs plus the unkernel guest overlay (see SOURCE-MANIFEST.md) |
+| dfrotz | frotz 2.55, dumb frontend, sound disabled | GPL-2.0-or-later, cross-built from the pinned source |
+| Zork I story file | `DATA/ZORK1.DAT` from Activision's free download | EULA verbatim at `licenses/zork1-EULA.txt` |
 | xterm.js | `@xterm/xterm` 6.0.0 | MIT, vendored |
 | Fit addon | `@xterm/addon-fit` 0.11.0 | MIT, vendored |
 
@@ -121,7 +123,7 @@ at://did:plc:uyqnubfj3qlho6psy6uvvt6u/ing.dasl.masl/3n3nweentic2q
 Its manifest CID is:
 
 ```text
-bafyreihvaqkwpbogaua3zvqjtv25mse6b4itkqcvqppu2vb7h55wyr5ihe
+bafyreiejhrycev65oz5bhkhcz62ytoezx4q52bbr3g3woapxpp6fwpbfvm
 ```
 
 | Check | Status |

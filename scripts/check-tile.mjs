@@ -14,7 +14,7 @@ export async function checkTile(directory = join(ROOT, 'dist-tile')) {
     unkernel: join(ROOT, '.cache', `unkernel-${pins.unkernel.version}.tgz`),
     xterm: join(ROOT, '.cache', `xterm-${pins.xterm.version}.tgz`),
     addonFit: join(ROOT, '.cache', `addon-fit-${pins.addonFit.version}.tgz`),
-    distro: join(ROOT, '.cache', 'alpine.erofs'),
+    distro: join(ROOT, '.cache/guest-image/alpine.erofs'),
   };
   const sources = { unkernel: pins.unkernel, xterm: pins.xterm, addonFit: pins.addonFit, distro: pins.distro };
   const extractedBytes = {};
@@ -107,8 +107,30 @@ export async function checkTile(directory = join(ROOT, 'dist-tile')) {
   // xterm/addon-fit MIT texts come from their own archives.
   const xtermLicense = execFileSync('tar', ['-xOzf', archives.xterm, 'package/LICENSE'], { maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
   const addonFitLicense = execFileSync('tar', ['-xOzf', archives.addonFit, 'package/LICENSE'], { maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+  // dfrotz's GPL text comes from the pinned frotz source; the Zork I EULA
+  // from the pinned zip's README.TXT, both verified against pins first.
+  const frotzArchive = join(ROOT, '.cache', `frotz-${pins.frotz.version}.tar.gz`);
+  const frotzBytes = await readFile(frotzArchive);
+  assert.equal(frotzBytes.length, pins.frotz.size, 'frotz archive size');
+  assert.equal(sha256(frotzBytes), pins.frotz.sha256, 'frotz archive checksum');
+  assert.equal(createHash('sha512').update(frotzBytes).digest('base64'), pins.frotz.integrity.slice('sha512-'.length), 'frotz integrity');
+  const frotzCopying = execFileSync('tar', ['-xOzf', frotzArchive, `frotz-${pins.frotz.version}/COPYING`], { maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+  const zorkArchive = join(ROOT, '.cache', 'zork1.zip');
+  const zorkBytes = await readFile(zorkArchive);
+  assert.equal(zorkBytes.length, pins.distro.games.zork1.size, 'zork1 zip size');
+  assert.equal(sha256(zorkBytes), pins.distro.games.zork1.sha256, 'zork1 zip checksum');
+  const zorkReadme = execFileSync('unzip', ['-p', zorkArchive, 'README.TXT'], { maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+  const zorkMember = execFileSync('unzip', ['-p', zorkArchive, pins.distro.games.zork1.member], { maxBuffer: 4 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+  assert.equal(zorkMember.length, pins.distro.games.zork1.dataSize, 'zork1 story size');
+  assert.equal(sha256(zorkMember), pins.distro.games.zork1.dataSha256, 'zork1 story checksum');
+  const zorkEula = Buffer.concat([
+    Buffer.from(`Zork I story file provenance: ${pins.distro.games.zork1.url}\nzip sha256 ${pins.distro.games.zork1.sha256}; the zip's README.TXT follows, verbatim:\n\n`),
+    zorkReadme,
+  ]);
   licenses.push(['licenses/xterm-MIT.txt', xtermLicense]);
   licenses.push(['licenses/addon-fit-MIT.txt', addonFitLicense]);
+  licenses.push(['licenses/dfrotz-GPL-2.0.txt', frotzCopying]);
+  licenses.push(['licenses/zork1-EULA.txt', zorkEula]);
   licenses.push(['licenses/SOURCE-CODE.txt', null]);
   for (const [path, expectedBytes] of licenses) {
     const bytes = await readFile(join(directory, path));

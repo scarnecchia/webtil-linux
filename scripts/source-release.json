@@ -65,6 +65,24 @@
       "size": 123560,
       "covers": ["scanelf"],
       "build": "Build with meson per the APKBUILD (-Duse_seccomp=false and the APKBUILD's options); install scanelf into the guest layout."
+    },
+    {
+      "file": "frotz-2.55.tar.gz",
+      "component": "frotz 2.55 source (the tile's dfrotz, cross-built from it; sha512-verified against aports v3.24.4 community/frotz APKBUILD)",
+      "url": "https://gitlab.com/DavidGriffith/frotz/-/archive/2.55/frotz-2.55.tar.gz",
+      "sha256": "a8c4c4d79a2aa9b39e0efbbd3e0803f1dc5ef36f75f2c2945e295d190575eb09",
+      "size": 444588,
+      "covers": ["dfrotz"],
+      "build": "Unpack and build only the dumb interface with sound disabled: make dfrotz SOUND_TYPE=none CC='zig cc -target aarch64-linux-musl -mcpu=generic -static -O2 -s'. The resulting binary is pinned as distro.games.dfrotz in scripts/pins.json and installed as /usr/bin/dfrotz by scripts/build-guest-image.mjs; its GPL-2.0 text ships in the tile at licenses/dfrotz-GPL-2.0.txt."
+    },
+    {
+      "file": "zork1.zip",
+      "component": "Zork I story-file distribution (DATA/ZORK1.DAT) as released by Activision for free download",
+      "url": "http://www.infocom-if.org/downloads/zork1.zip",
+      "sha256": "645027fb189ba8fd30daecca609e68e2bf2337b76e7b4f925ccf58778f3eac40",
+      "size": 82160,
+      "covers": ["zork1"],
+      "build": "Unzip and install DATA/ZORK1.DAT verbatim as /usr/games/zork1.z3 (member sha256 0ae5ac229e79094ff368b6669356444af0f35e21d862a1baaa546989085c15fd, pinned in scripts/pins.json). The zip's README.TXT end-user license ships verbatim in the tile at licenses/zork1-EULA.txt; the `zork` wrapper script starts /usr/bin/dfrotz on it."
     }
   ]
 }

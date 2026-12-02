@@ -1,7 +1,7 @@
 {
   "capturedAt": "2026-12-02",
-  "image": "alpine.erofs pinned image (installed db sha256:68f1437e0539a2e2)",
-  "imageSha256": "b7f5c84d35dbcb999a8b59e57928fc3411e5f153d7cbf8422dd8efee60da15af",
+  "image": "alpine.erofs pinned image (installed db sha256:6c30f72c26704be5)",
+  "imageSha256": "0a76be9e695adecedc829d0b4d6daea9f5c7a82e1954f03a15764012e8bd1fdb",
   "source": "/lib/apk/db/installed, read from the booted guest via kernel.exec",
   "packages": [
     {
@@ -61,7 +61,7 @@
     {
       "name": "doas-sudo-shim",
       "version": "0.2.0-r0",
-      "architecture": "noarch",
+      "architecture": "aarch64",
       "license": "ISC"
     },
     {

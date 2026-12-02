@@ -12,9 +12,11 @@ scripts/source-release.json (the corresponding-source release assets).
 | --- | --- | --- | --- | --- |
 | unkernel SDK | MIT | npm unkernel@0.3.0-261130-3ef745b (https://registry.npmjs.org/unkernel/-/unkernel-0.3.0-261130-3ef745b.tgz) | /unkernel/web.mjs, /unkernel/_chunks/core.mjs | sha256 525ee66c4c0126d8… + per-file pins |
 | unkernel kernel bundle | GPL-2.0-only (bundle) | npm unkernel@0.3.0-261130-3ef745b (https://registry.npmjs.org/unkernel/-/unkernel-0.3.0-261130-3ef745b.tgz) | /unkernel/parts/unkernel.wasm.*.part (reassembled) | sha256 a0a4efd7c0d321fab7fb1d287659550586fc7aad0cd41c645fe0e3f090ba12ab |
-| Alpine distro image | Alpine packages (see guest inventory) | GitHub release v0.3.0-261130-3ef745b (https://github.com/pithings/unkernel/releases/download/v0.3.0-261130-3ef745b/alpine.erofs) | /distros/alpine.erofs | sha256 b7f5c84d35dbcb999a8b59e57928fc3411e5f153d7cbf8422dd8efee60da15af |
+| Alpine guest image | Alpine packages (see guest inventory); dfrotz GPL-2.0-or-later; Zork I per its EULA notice | built by scripts/build-guest-image.mjs (unkernel guest/distro/alpine/build.sh (pinned source archive) with dfrotz and Zork I added) | /distros/alpine.erofs | sha256 0a76be9e695adecedc829d0b4d6daea9f5c7a82e1954f03a15764012e8bd1fdb |
 | @xterm/xterm | MIT | npm @xterm/xterm@6.0.0 (https://registry.npmjs.org/@xterm/xterm/-/xterm-6.0.0.tgz) | /vendor/xterm/xterm.mjs, /vendor/xterm/xterm.css | sha256 b336ec65a086c056… |
 | @xterm/addon-fit | MIT | npm @xterm/addon-fit@0.11.0 (https://registry.npmjs.org/@xterm/addon-fit/-/addon-fit-0.11.0.tgz) | /vendor/xterm/addon-fit.mjs | sha256 2d87e1bddc73be91… |
+| dfrotz (frotz 2.55, dumb interface, sound disabled) | GPL-2.0-or-later | built from the pinned frotz source (https://gitlab.com/DavidGriffith/frotz/-/archive/2.55/frotz-2.55.tar.gz) | /distros/alpine.erofs (in-image /usr/bin/dfrotz) | sha256 62325c661961efed7cf3d1ff161fb74c7e889d821dbdad4d87883e86591258aa |
+| Zork I story file (DATA/ZORK1.DAT) | Activision EULA (verbatim at licenses/zork1-EULA.txt) | http://www.infocom-if.org/downloads/zork1.zip | /distros/alpine.erofs (in-image /usr/games/zork1.z3) | sha256 0ae5ac229e79094ff368b6669356444af0f35e21d862a1baaa546989085c15fd |
 
 ## Upstream components of the kernel bundle (from the pinned THIRD-PARTY inventory)
 
@@ -208,6 +210,6 @@ Release URL: https://github.com/scarnecchia/webtil-linux/releases/tag/correspond
 ## Build provenance
 
 - `dist/unkernel.wasm`: unmodified `dist/unkernel.wasm` from the pinned npm tarball (split for delivery; bytes otherwise untouched).
-- `distros/alpine.erofs`: the upstream-built release image for the pinned unkernel tag, not a local rebuild.
+- `distros/alpine.erofs`: built deterministically by scripts/build-guest-image.mjs from the pinned Alpine minirootfs, the unkernel source archive (its guest overlay, glimmer and README recipe), the pinned doas packages, a cross-built dfrotz, and the pinned Zork I story file; fixed UUID and epoch, verified by fsck.erofs and an extraction diff, byte-identical across rebuilds (check-tile.mjs --repro).
 - Tile app files (tile-src/): this repository, BSD-0-style permissive intent, credited in README.md.
 
