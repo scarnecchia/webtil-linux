@@ -121,7 +121,7 @@ at://did:plc:uyqnubfj3qlho6psy6uvvt6u/ing.dasl.masl/3n3nweentic2q
 Its manifest CID is:
 
 ```text
-bafyreidsras2qne3prpcahq6nrxnqyrcxu42qb5wj3bgiiovxpj5cdzkem
+bafyreihvaqkwpbogaua3zvqjtv25mse6b4itkqcvqppu2vb7h55wyr5ihe
 ```
 
 | Check | Status |

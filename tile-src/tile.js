@@ -29,6 +29,12 @@ const terminal = new Terminal({
   fontSize: 13,
   cursorBlink: true,
   scrollback: 2000,
+  theme: {
+    background: '#0c0e12',
+    foreground: '#d6d9e0',
+    cursor: '#d6d9e0',
+    selectionBackground: '#3a4152',
+  },
 });
 const fit = new FitAddon();
 terminal.loadAddon(fit);
