@@ -270,8 +270,9 @@ export async function buildTile(output = join(ROOT, 'dist-tile')) {
       }
     }
     // The guest image is rebuilt (or cache-verified) by its deterministic
-    // builder, which aborts unless the bytes match pins.distro.
-    const distroBytes = await readFile(await buildGuestImage());
+    // builder, which aborts unless the bytes match pins.distro. The builder
+    // returns the verified bytes, so nothing re-reads the shared output path.
+    const distroBytes = (await buildGuestImage()).bytes;
 
     const target = resolve(output);
     if (target === ROOT || !target.startsWith(`${ROOT}/`)) throw new Error('output must be a child of the project directory');

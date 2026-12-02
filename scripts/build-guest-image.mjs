@@ -25,7 +25,7 @@
 //   upstream recipe (doas, doas-sudo-shim) and fixtures/guest-packages.json
 //   keeps describing every package the image ships.
 import { appendFile, chmod, copyFile, cp, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -48,10 +48,10 @@ async function verifiedCache(source, cachePath, label) {
     bytes = await readFile(cachePath);
   } catch (error) {
     if (error.code !== 'ENOENT' || !source.url) throw error;
-    const response = await fetch(source.url);
+    const response = await fetch(source.url, { signal: AbortSignal.timeout(120_000) });
     if (!response.ok) throw new Error(`${label} download returned ${response.status}`);
     bytes = Buffer.from(await response.arrayBuffer());
-    const temp = `${cachePath}.tmp`;
+    const temp = `${cachePath}.${randomUUID()}.tmp`;
     await writeFile(temp, bytes);
     await rename(temp, cachePath);
   }
@@ -106,41 +106,121 @@ function hasCommand(command) {
   catch { return false; }
 }
 
+// The pinned dfrotz binary: verified from the cache when present, otherwise
+// built from the pinned frotz source with exactly the pinned recipe, then
+// verified against the pin and cached.
+async function ensureDfrotz(pins, staging) {
+  const pin = pins.distro.games.dfrotz;
+  const cachePath = join(ROOT, '.cache/dfrotz');
+  let bytes;
+  try {
+    bytes = await readFile(cachePath);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    const frotz = await verifiedCache(pins.frotz, join(ROOT, '.cache', `frotz-${pins.frotz.version}.tar.gz`), 'frotz source tarball');
+    const build = join(staging, 'dfrotz-build');
+    await mkdir(build, { recursive: true });
+    const archive = join(build, 'frotz.tar.gz');
+    await writeFile(archive, frotz.bytes);
+    execFileSync('tar', ['-xzf', archive, '-C', build], { stdio: ['ignore', 'ignore', 'inherit'] });
+    const sourceDir = join(build, `frotz-${pins.frotz.version}`);
+    execFileSync('make', ['dfrotz', 'SOUND_TYPE=none', 'CC=zig cc -target aarch64-linux-musl -mcpu=generic -static -O2 -s'],
+      { cwd: sourceDir, stdio: ['ignore', 'ignore', 'inherit'] });
+    bytes = await readFile(join(sourceDir, 'dfrotz'));
+    if (bytes.length !== pin.size || sha256(bytes) !== pin.sha256) {
+      throw new Error(`cross-built dfrotz does not match the pin (${bytes.length} bytes, ${sha256(bytes)}) — refresh distro.games.dfrotz from the pinned recipe`);
+    }
+    await mkdir(dirname(cachePath), { recursive: true });
+    const temp = `${cachePath}.${randomUUID()}.tmp`;
+    await writeFile(temp, bytes);
+    await rename(temp, cachePath);
+  }
+  if (bytes.length !== pin.size || sha256(bytes) !== pin.sha256) throw new Error('dfrotz binary checksum mismatch');
+  return { archive: cachePath, bytes };
+}
+
+// The packing self-check: fsck must accept the image and its extraction
+// must equal the staged tree — contents (diff) and permission bits (walk).
+async function assertModesMatch(left, right) {
+  const walk = async (dir, rel = '', out = new Map()) => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      const child = join(dir, entry.name);
+      if (entry.isSymbolicLink()) { out.set(childRel, null); continue; }
+      if (entry.isDirectory()) {
+        out.set(childRel, (await stat(child)).mode & 0o5777);
+        await walk(child, childRel, out);
+        continue;
+      }
+      out.set(childRel, (await stat(child)).mode & 0o5777);
+    }
+    return out;
+  };
+  const leftModes = await walk(left);
+  const rightModes = await walk(right);
+  if (leftModes.size !== rightModes.size) throw new Error('fsck extraction differs from the staged tree (entry count)');
+  for (const [rel, mode] of leftModes) {
+    if (!rightModes.has(rel)) throw new Error(`fsck extraction is missing: ${rel}`);
+    const other = rightModes.get(rel);
+    if (mode !== null && other !== null && mode !== other) {
+      throw new Error(`fsck extraction mode mismatch for ${rel}: staged ${mode.toString(8)}, extracted ${other.toString(8)}`);
+    }
+  }
+}
+
 export async function buildGuestImage(output = join(ROOT, '.cache/guest-image/alpine.erofs')) {
   const pins = JSON.parse(await readFile(join(ROOT, 'scripts/pins.json'), 'utf8'));
   const release = JSON.parse(await readFile(join(ROOT, 'scripts/source-release.json'), 'utf8'));
   const srcAsset = release.assets.find((asset) => asset.file === `unkernel-src-v${pins.unkernel.version}.tar.gz`);
   if (!srcAsset) throw new Error('the unkernel source archive is not pinned in scripts/source-release.json');
-  if (!hasCommand('zig')) throw new Error('zig is required to build glimmer (pins.distro.tools.zig)');
+  if (!hasCommand('zig')) throw new Error('zig is required to build glimmer and dfrotz (pins.distro.tools.zig)');
+  if (!hasCommand('unzip')) throw new Error('unzip is required to read the pinned Zork I zip');
+  const tools = pins.distro.tools;
+  const zigVersion = execFileSync('zig', ['version'], { encoding: 'utf8' }).trim();
+  if (zigVersion !== tools.zig) throw new Error(`zig ${tools.zig} is pinned for guest builds; found ${zigVersion}`);
   const mkfs = process.env.EROFS_MKFS || 'mkfs.erofs';
+  // Deterministic staging: a fixed umask so every extracted and written
+  // mode is independent of the invoking environment.
+  process.umask(0o022);
 
   const distro = pins.distro;
-  const mini = await verifiedCache(distro.minirootfs, join(ROOT, '.cache/minirootfs.tar.gz'), 'alpine minirootfs');
-  const srcArchive = await verifiedCache(srcAsset, join(ROOT, '.source-cache', srcAsset.file), 'unkernel source archive');
-  const apkStaticPkg = await verifiedCache(distro.apkStatic, join(ROOT, '.cache/apk-tools-static.apk'), 'apk-tools-static');
-  const apkCaches = [];
-  for (const apk of distro.apks) {
-    apkCaches.push(await verifiedCache(apk, join(ROOT, '.cache', apk.file), `apk ${apk.file}`));
-  }
-  const dfrotz = await verifiedCache(distro.games.dfrotz, join(ROOT, '.cache/dfrotz'), 'dfrotz binary');
-  const zorkZip = await verifiedCache(distro.games.zork1, join(ROOT, '.cache/zork1.zip'), 'Zork I zip');
-  const zorkData = distro.games.zork1;
-
-  const prefix = `unkernel-${pins.unkernel.version}`;
-  // Build epoch: the newest mtime inside the pinned minirootfs, exactly as
-  // upstream's guest/lib/image.sh derives it (reproducible across rebuilds).
-  const epoch = Number(execFileSync('python3', ['-I', '-c',
-    'import sys, tarfile; print(max(m.mtime for m in tarfile.open(sys.argv[1])))', mini.archive],
-  { encoding: 'utf8' }).trim());
-
   const staging = await mkdtemp(join(tmpdir(), 'guest-image-'));
   try {
+    // Verify every pinned input, then consume only private staging copies
+    // of the verified bytes — never the mutable shared cache paths.
+    const privateOf = async (pinned, name) => {
+      const path = join(staging, name);
+      await writeFile(path, pinned.bytes);
+      return path;
+    };
+    const mini = await verifiedCache(distro.minirootfs, join(ROOT, '.cache/minirootfs.tar.gz'), 'alpine minirootfs');
+    const srcArchive = await verifiedCache(srcAsset, join(ROOT, '.source-cache', srcAsset.file), 'unkernel source archive');
+    const apkStaticPkg = await verifiedCache(distro.apkStatic, join(ROOT, '.cache/apk-tools-static.apk'), 'apk-tools-static');
+    const apkCaches = [];
+    for (const apk of distro.apks) {
+      apkCaches.push(await verifiedCache(apk, join(ROOT, '.cache', apk.file), `apk ${apk.file}`));
+    }
+    const dfrotz = await ensureDfrotz(pins, staging);
+    const zorkZip = await verifiedCache(distro.games.zork1, join(ROOT, '.cache/zork1.zip'), 'Zork I zip');
+    const zorkData = distro.games.zork1;
+    const miniPath = await privateOf(mini, 'minirootfs.tar.gz');
+    const srcPath = await privateOf(srcArchive, srcAsset.file);
+    const apkPkgPath = await privateOf(apkStaticPkg, 'apk-tools-static.apk');
+    const zorkPath = await privateOf(zorkZip, 'zork1.zip');
+
+    const prefix = `unkernel-${pins.unkernel.version}`;
+    // Build epoch: the newest mtime inside the pinned minirootfs, exactly as
+    // upstream's guest/lib/image.sh derives it (reproducible across rebuilds).
+    const epoch = Number(execFileSync('python3', ['-I', '-c',
+      'import sys, tarfile; print(max(m.mtime for m in tarfile.open(sys.argv[1])))', miniPath],
+    { encoding: 'utf8' }).trim());
+
     const stage = join(staging, 'root');
     const src = join(staging, 'src');
     await mkdir(stage, { recursive: true });
     await mkdir(src, { recursive: true });
 
-    execFileSync('tar', ['-xzf', mini.archive, '--no-same-owner', '-C', stage], { stdio: ['ignore', 'ignore', 'inherit'] });
+    execFileSync('tar', ['-xzf', miniPath, '--no-same-owner', '-C', stage], { stdio: ['ignore', 'ignore', 'inherit'] });
     execFileSync('chmod', ['-R', 'u+rwX', stage], { stdio: 'ignore' });
     await writeFile(join(stage, 'usr/lib/kw-distro'), 'alpine\n');
 
@@ -154,7 +234,7 @@ export async function buildGuestImage(output = join(ROOT, '.cache/guest-image/al
 
     // install_tree of unkernel's rootfs overlay (headers stripped, modes
     // from the source tree), then the build script's file-level fixes.
-    execFileSync('tar', ['-xzf', srcArchive.archive, '-C', src,
+    execFileSync('tar', ['-xzf', srcPath, '-C', src,
       `${prefix}/guest/distro/alpine/rootfs`, `${prefix}/guest/common/README`, `${prefix}/guest/src/glimmer.c`],
     { stdio: ['ignore', 'ignore', 'inherit'] });
     const overlayRoot = join(src, prefix, 'guest/distro/alpine/rootfs');
@@ -194,10 +274,11 @@ export async function buildGuestImage(output = join(ROOT, '.cache/guest-image/al
     await chmod(join(stage, 'usr/bin/glimmer'), 0o755);
 
     // doas and its sudo shim, installed by the image's own package manager
-    // against local files (the vm-run detour in upstream's build.sh is only
-    // a rootless-host convenience; the result is the same apk database).
+    // against local files. The host-side apk runs unprivileged, so file
+    // MODES come from this process (the setuid bit is lost) even though the
+    // package database records the real ones — restored and asserted below.
     const apkStatic = join(staging, 'sbin/apk.static');
-    execFileSync('tar', ['-xzf', apkStaticPkg.archive, '-C', staging, 'sbin/apk.static'], { stdio: ['ignore', 'ignore', 'inherit'] });
+    execFileSync('tar', ['-xzf', apkPkgPath, '-C', staging, 'sbin/apk.static'], { stdio: ['ignore', 'ignore', 'inherit'] });
     await chmod(apkStatic, 0o755);
     const apkNames = distro.apks.map((apk) => apk.file);
     await mkdir(join(stage, 'kw-apks'), { recursive: true });
@@ -214,17 +295,23 @@ export async function buildGuestImage(output = join(ROOT, '.cache/guest-image/al
     // apk's build-time log embeds the staging path and wall-clock time;
     // the guest regenerates it on first use, so it never ships.
     await rm(join(stage, 'var/log/apk.log'), { force: true });
+    // Restore the recorded setuid-root mode of doas (lost by the
+    // unprivileged host-side install) and assert the database agrees.
+    await chmod(join(stage, 'usr/bin/doas'), 0o4755);
+    if (((await stat(join(stage, 'usr/bin/doas'))).mode & 0o7777) !== 0o4755) {
+      throw new Error('doas must carry its setuid-root mode in the guest image');
+    }
 
     // The tile's additions: dfrotz, the Zork I story file, and the `zork`
     // wrapper that starts it.
-    const zipMember = execFileSync('unzip', ['-p', zorkZip.archive, zorkData.member], { maxBuffer: 4 * 1024 * 1024 });
+    const zipMember = execFileSync('unzip', ['-p', zorkPath, zorkData.member], { maxBuffer: 4 * 1024 * 1024 });
     if (zipMember.length !== zorkData.dataSize || sha256(zipMember) !== zorkData.dataSha256) {
       throw new Error('Zork I story file checksum mismatch');
     }
     await mkdir(join(stage, 'usr/games'), { recursive: true });
     await writeFile(join(stage, zorkData.path.slice(1)), zipMember);
     await chmod(join(stage, zorkData.path.slice(1)), 0o644);
-    await copyFile(dfrotz.archive, join(stage, distro.games.dfrotz.path.slice(1)));
+    await writeFile(join(stage, distro.games.dfrotz.path.slice(1)), dfrotz.bytes);
     await chmod(join(stage, distro.games.dfrotz.path.slice(1)), 0o755);
     await writeFile(join(stage, distro.games.zork1.wrapperPath.slice(1)),
       '#!/bin/sh\nexec /usr/bin/dfrotz /usr/games/zork1.z3 "$@"\n');
@@ -277,6 +364,23 @@ export async function buildGuestImage(output = join(ROOT, '.cache/guest-image/al
     );
     await writeFile(join(stage, 'home/user/README'), readme);
 
+    // GNU tar extracts as non-root without restoring the archive's
+    // directory modes (the minirootfs ships /tmp and /var/tmp as 01777, and
+    // upstream replays recorded metadata in mktree.py for the same reason):
+    // replay every minirootfs file and directory mode from the pinned tar
+    // before packing. New files this builder or apk adds are not affected.
+    const replayModes = 'import os, sys, tarfile\n'
+      + 'tar_path, stage = sys.argv[1], sys.argv[2]\n'
+      + 'with tarfile.open(tar_path) as tf:\n'
+      + '    for m in tf:\n'
+      + '        name = m.name.removeprefix("./")\n'
+      + '        if not name or name == ".":\n'
+      + '            continue\n'
+      + '        path = os.path.join(stage, name)\n'
+      + '        if (m.isdir() or m.isfile()) and os.path.lexists(path) and not os.path.islink(path):\n'
+      + '            os.chmod(path, m.mode & 0o7777)\n';
+    execFileSync('python3', ['-I', '-c', replayModes, miniPath, stage], { stdio: ['ignore', 'ignore', 'inherit'] });
+
     // Normalize times: every real path gets the epoch, so the packed stream
     // is byte-identical across rebuilds no matter which files this builder
     // wrote or rewrote (mkfs.erofs --preserve-mtime reads them from the
@@ -303,14 +407,30 @@ export async function buildGuestImage(output = join(ROOT, '.cache/guest-image/al
       '--mkfs-time', '--preserve-mtime', '-zzstd,level=15', '-C131072', '-Efragments',
       output, join(staging, 'rootfs.tar')], { stdio: ['ignore', 'ignore', 'inherit'] });
 
-    const fsck = join(dirname2(resolve(which(mkfs) ?? mkfs)), 'fsck.erofs');
-    if (exists(fsck)) {
-      // Upstream's packing contract: fsck passes and the extraction equals
-      // the staged tree, byte for byte.
-      const extractDir = join(staging, 'fsck-extract');
-      execFileSync(fsck, [`--extract=${extractDir}`, output], { stdio: ['ignore', 'ignore', 'inherit'] });
-      execFileSync('diff', ['-r', '--no-dereference', stage, extractDir], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const mkfsVersion = execFileSync(mkfs, ['-V'], { encoding: 'utf8' });
+    if (!mkfsVersion.includes(distro.tools.erofsUtils.version.replace(/^v/, ''))) {
+      throw new Error(`mkfs.erofs ${distro.tools.erofsUtils.version} is pinned for guest image packing; got: ${mkfsVersion.split('\n')[0].trim()}`);
     }
+    const mkfsResolved = which(mkfs) ?? mkfs;
+    const fsck = join(dirname2(resolve(mkfsResolved)), 'fsck.erofs');
+    if (!exists(fsck)) {
+      throw new Error(`fsck.erofs must sit next to mkfs.erofs for the packing self-check (looked beside ${mkfsResolved})`);
+    }
+    // Upstream's packing contract: fsck passes and the extraction equals
+    // the staged tree — contents via diff, permission bits via the walk.
+    // The fsck child runs with umask 0 so its extraction applies the image's
+    // full directory modes; even then the kernel strips the setgid bit on
+    // an unprivileged fchmod, so the walk compares all bits except setgid
+    // (the packed tar stream itself carries the recorded setgid modes).
+    const extractDir = join(staging, 'fsck-extract');
+    const previousUmask = process.umask(0o000);
+    try {
+      execFileSync(fsck, [`--extract=${extractDir}`, output], { stdio: ['ignore', 'ignore', 'inherit'] });
+    } finally {
+      process.umask(previousUmask);
+    }
+    execFileSync('diff', ['-r', '--no-dereference', stage, extractDir], { stdio: ['ignore', 'pipe', 'pipe'] });
+    await assertModesMatch(stage, extractDir);
 
     const bytes = await readFile(output);
     const digest = sha256(bytes);
@@ -319,7 +439,7 @@ export async function buildGuestImage(output = join(ROOT, '.cache/guest-image/al
       throw new Error(`built image does not match pins.distro (${bytes.length} bytes, ${digest})`);
     }
     console.log(`built ${output}: ${bytes.length} bytes, sha256 ${digest}${pinned ? ' (matches pins.distro)' : ` — PIN: set pins.distro.size=${bytes.length}, pins.distro.sha256="${digest}"`}`);
-    return output;
+    return { path: output, bytes };
   } finally {
     await rm(staging, { recursive: true, force: true }).catch(() => {});
   }

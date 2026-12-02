@@ -12,7 +12,7 @@ scripts/source-release.json (the corresponding-source release assets).
 | --- | --- | --- | --- | --- |
 | unkernel SDK | MIT | npm unkernel@0.3.0-261130-3ef745b (https://registry.npmjs.org/unkernel/-/unkernel-0.3.0-261130-3ef745b.tgz) | /unkernel/web.mjs, /unkernel/_chunks/core.mjs | sha256 525ee66c4c0126d8… + per-file pins |
 | unkernel kernel bundle | GPL-2.0-only (bundle) | npm unkernel@0.3.0-261130-3ef745b (https://registry.npmjs.org/unkernel/-/unkernel-0.3.0-261130-3ef745b.tgz) | /unkernel/parts/unkernel.wasm.*.part (reassembled) | sha256 a0a4efd7c0d321fab7fb1d287659550586fc7aad0cd41c645fe0e3f090ba12ab |
-| Alpine guest image | Alpine packages (see guest inventory); dfrotz GPL-2.0-or-later; Zork I per its EULA notice | built by scripts/build-guest-image.mjs (unkernel guest/distro/alpine/build.sh (pinned source archive) with dfrotz and Zork I added) | /distros/alpine.erofs | sha256 0a76be9e695adecedc829d0b4d6daea9f5c7a82e1954f03a15764012e8bd1fdb |
+| Alpine guest image | Alpine packages (see guest inventory); dfrotz GPL-2.0-or-later; Zork I per its EULA notice | built by scripts/build-guest-image.mjs (unkernel guest/distro/alpine/build.sh (pinned source archive) with dfrotz and Zork I added) | /distros/alpine.erofs | sha256 640278982b6e847f7aeb9c27e48f6d3284896fd95a841dd842defebad9508bec |
 | @xterm/xterm | MIT | npm @xterm/xterm@6.0.0 (https://registry.npmjs.org/@xterm/xterm/-/xterm-6.0.0.tgz) | /vendor/xterm/xterm.mjs, /vendor/xterm/xterm.css | sha256 b336ec65a086c056… |
 | @xterm/addon-fit | MIT | npm @xterm/addon-fit@0.11.0 (https://registry.npmjs.org/@xterm/addon-fit/-/addon-fit-0.11.0.tgz) | /vendor/xterm/addon-fit.mjs | sha256 2d87e1bddc73be91… |
 | dfrotz (frotz 2.55, dumb interface, sound disabled) | GPL-2.0-or-later | built from the pinned frotz source (https://gitlab.com/DavidGriffith/frotz/-/archive/2.55/frotz-2.55.tar.gz) | /distros/alpine.erofs (in-image /usr/bin/dfrotz) | sha256 62325c661961efed7cf3d1ff161fb74c7e889d821dbdad4d87883e86591258aa |
@@ -168,7 +168,7 @@ source in that repository and its npm package),
 
 ## Guest packages shipped in the distro image
 
-Pinned from a booted guest (2026-12-02, alpine.erofs pinned image (installed db sha256:68f1437e0539a2e2)): 18 packages.
+Pinned from a booted guest (2026-12-02, alpine.erofs pinned image (installed db sha256:6c30f72c26704be5)): 18 packages.
 License source delivery: every GPL-licensed package below is delivered
 as source in the corresponding-source release (see next section).
 
@@ -206,6 +206,8 @@ Release URL: https://github.com/scarnecchia/webtil-linux/releases/tag/correspond
 | apk-tools-v3.0.9-regenerated.tar.gz | apk-tools v3.0.9 source (apk-tools and libapk guest packages), deterministic git archive of upstream tag v3.0.9 | 90cbdee455ad8354dde1680a8e356e17b49a9eb5d0b1c034bc0d004b36891b13 | 394384 | Source tree of upstream tag v3.0.9 (commit f419028ee18aabcfb405400f899572fb0a949331), archived with git archive --prefix=apk-tools-v3.0.9/. Regenerated because upstream on-the-fly forge archives are not byte-stable; verify against the APKBUILD's content pins and build with main/apk-tools/APKBUILD from the aports snapshot. |
 | musl-1.2.6.tar.gz | musl 1.2.6 source (musl-utils guest package; sha512-verified against aports v3.24.4 main/musl APKBUILD) | d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a | 1082499 | Unpack, apply the main/musl/*.patch series from the aports snapshot, build per the APKBUILD (configure --prefix=/usr, the bundled ldconfig/getconf/getent helpers build from the APKBUILD directory sources). |
 | pax-utils-1.3.9.tar.xz | pax-utils 1.3.9 source (scanelf guest package; sha512-verified against aports v3.24.4 main/pax-utils APKBUILD) | 7409f246b3c59b3e2d459d2232a6f7374469637ae6cf616c115b8d5830cab840 | 123560 | Build with meson per the APKBUILD (-Duse_seccomp=false and the APKBUILD's options); install scanelf into the guest layout. |
+| frotz-2.55.tar.gz | frotz 2.55 source (the tile's dfrotz, cross-built from it; sha512-verified against aports v3.24.4 community/frotz APKBUILD) | a8c4c4d79a2aa9b39e0efbbd3e0803f1dc5ef36f75f2c2945e295d190575eb09 | 444588 | Unpack and build only the dumb interface with sound disabled: make dfrotz SOUND_TYPE=none CC='zig cc -target aarch64-linux-musl -mcpu=generic -static -O2 -s'. The resulting binary is pinned as distro.games.dfrotz in scripts/pins.json and installed as /usr/bin/dfrotz by scripts/build-guest-image.mjs; its GPL-2.0 text ships in the tile at licenses/dfrotz-GPL-2.0.txt. |
+| zork1.zip | Zork I story-file distribution (DATA/ZORK1.DAT) as released by Activision for free download | 645027fb189ba8fd30daecca609e68e2bf2337b76e7b4f925ccf58778f3eac40 | 82160 | Unzip and install DATA/ZORK1.DAT verbatim as /usr/games/zork1.z3 (member sha256 0ae5ac229e79094ff368b6669356444af0f35e21d862a1baaa546989085c15fd, pinned in scripts/pins.json). The zip's README.TXT end-user license ships verbatim in the tile at licenses/zork1-EULA.txt; the `zork` wrapper script starts /usr/bin/dfrotz on it. |
 
 ## Build provenance
 

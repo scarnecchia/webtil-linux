@@ -40,7 +40,7 @@ Keep each resource at or below 4.5 MiB and the aggregate tile within 25 MiB. Bui
 Deliver the kernel to `createKernel` as reassembled, SHA-256-verified **bytes**, never through the SDK's bundled kernel URL fetch, which exceeds the per-resource cap.
 Fetch the distro image whole and serve it through the read-only in-memory `MemoryBlockDevice` (`BlockDevice` interface), never through an HTTP Range-backed distro URL.
 Build the guest image only through the deterministic `scripts/build-guest-image.mjs` from its pinned inputs (minirootfs, unkernel source archive, doas apks, dfrotz binary, Zork I zip); any hash mismatch aborts, and `check-tile.mjs --repro` requires byte-identical rebuilds.
-dfrotz is cross-built from the pinned frotz source with upstream's guest compiler recipe (`zig cc -target aarch64-linux-musl -mcpu=generic -static -O2 -s`, sound disabled) and pinned as `distro.games.dfrotz`; rebuild it only with that recipe.
+dfrotz is cross-built from the pinned frotz source with upstream's guest compiler recipe (`zig cc -target aarch64-linux-musl -mcpu=generic -static -O2 -s`, sound disabled) and pinned as `distro.games.dfrotz`; the builder builds it with exactly this recipe when the cache is absent, and never accepts a binary that misses the pin.
 Zork I's story file is installed verbatim from the pinned Activision free-download zip; its README.TXT end-user license ships verbatim at `licenses/zork1-EULA.txt` alongside the GPL texts.
 Use the tile's own file-backed module worker at `/linux/linux-worker.js`; blob workers and the SDK's `worker: true` mode are outside this design.
 Keep guest networking disabled: no network adapter or network access in the guest. Guest state resets on reload.

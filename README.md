@@ -34,7 +34,7 @@ Guest state resets when you reload the tile. To stop a runaway command, close th
 
 ## Developer setup
 
-Use Node.js and npm from the repository root. Install the locked dependencies, then build and check the tile. Building runs the guest-image builder, which needs `zig`, `unzip`, `python3`, and `mkfs.erofs` (erofs-utils 1.8.10 or newer with zstd); set `EROFS_MKFS` when `mkfs.erofs` is not on `PATH`:
+Use Node.js and npm from the repository root. Install the locked dependencies, then build and check the tile. Building runs the guest-image builder, which needs `zig` (version-pinned), `make`, `unzip`, `python3`, and `mkfs.erofs` with `fsck.erofs` (erofs-utils 1.8.10 or newer with zstd); set `EROFS_MKFS` when `mkfs.erofs` is not on `PATH`:
 
 ```sh
 npm ci
@@ -123,7 +123,7 @@ at://did:plc:uyqnubfj3qlho6psy6uvvt6u/ing.dasl.masl/3n3nweentic2q
 Its manifest CID is:
 
 ```text
-bafyreiejhrycev65oz5bhkhcz62ytoezx4q52bbr3g3woapxpp6fwpbfvm
+bafyreiaxs5mgh4zvn4xhryrtvivzdbqrnjplco2in73rkbgjhe5w7yncii
 ```
 
 | Check | Status |

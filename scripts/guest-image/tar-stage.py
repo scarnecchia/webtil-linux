@@ -46,7 +46,10 @@ with tarfile.open(out, "w", format=tarfile.GNU_FORMAT) as tf:
             ti = tarfile.TarInfo(rel + "/")
             ti.type = tarfile.DIRTYPE
             ti.size = 0
-            ti.mode = 0o700 if rel == "home/user" else 0o755
+            # Preserve the staged directory's real mode (setuid/setgid/sticky
+            # included), so minirootfs layouts like /tmp 01777 survive; the
+            # builder stages home/user at 0700, which is kept as-is.
+            ti.mode = os.lstat(path).st_mode & 0o7777
             ti.mtime = epoch
             ti.uid, ti.gid = uid, gid
             ti.uname = ti.gname = ""

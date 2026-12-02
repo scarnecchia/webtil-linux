@@ -1,7 +1,7 @@
 {
   "capturedAt": "2026-12-02",
   "image": "alpine.erofs pinned image (installed db sha256:6c30f72c26704be5)",
-  "imageSha256": "0a76be9e695adecedc829d0b4d6daea9f5c7a82e1954f03a15764012e8bd1fdb",
+  "imageSha256": "640278982b6e847f7aeb9c27e48f6d3284896fd95a841dd842defebad9508bec",
   "source": "/lib/apk/db/installed, read from the booted guest via kernel.exec",
   "packages": [
     {

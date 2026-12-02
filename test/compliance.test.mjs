@@ -29,6 +29,7 @@ const REQUIRED_SOURCE_ROLES = {
   scanelf: ['pax-utils-1.3.9.tar.xz', 'aports-v3.24.4.tar.gz'],
   'alpine-baselayout': ['aports-v3.24.4.tar.gz'],
   'alpine-baselayout-data': ['aports-v3.24.4.tar.gz'],
+  dfrotz: ['frotz-2.55.tar.gz'],
 };
 
 // Pure coverage check so the negative tests can attack mutated copies.
@@ -65,21 +66,26 @@ test('every GPL component requires and declares all of its source roles', async 
   const release = JSON.parse(await readFile(join(ROOT, 'scripts/source-release.json'), 'utf8'));
   const gpl = fixture.packages.filter((candidate) => /GPL/i.test(candidate.license ?? ''));
   // The kernel bundle is the tile's own GPL component (THIRD-PARTY), not an
-  // apk package, so it is added explicitly to the coverage list.
-  checkCoverage(release, [...gpl, { name: 'linux' }]);
+  // apk package, so it is added explicitly to the coverage list; dfrotz is
+  // likewise a non-apk GPL binary the image ships, built from the pinned
+  // frotz source.
+  checkCoverage(release, [...gpl, { name: 'linux' }, { name: 'dfrotz' }]);
 });
 
 test('negative: removing a source asset or falsifying coverage fails the role check', async () => {
   const fixture = JSON.parse(await readFile(join(ROOT, 'fixtures/guest-packages.json'), 'utf8'));
   const release = JSON.parse(await readFile(join(ROOT, 'scripts/source-release.json'), 'utf8'));
   const gpl = fixture.packages.filter((candidate) => /GPL/i.test(candidate.license ?? ''));
-  const covered = [...gpl, { name: 'linux' }];
+  const covered = [...gpl, { name: 'linux' }, { name: 'dfrotz' }];
   // Removing the BusyBox upstream source leaves only aports: must fail.
   const withoutBusybox = { ...release, assets: release.assets.filter((asset) => asset.file !== 'busybox-1.37.0.tar.bz2') };
   assert.throws(() => checkCoverage(withoutBusybox, covered), /required source role missing/);
   // Removing the pristine Linux tarball leaves only the unkernel archive: must fail.
   const withoutLinux = { ...release, assets: release.assets.filter((asset) => asset.file !== 'linux-7.3.4.tar.xz') };
   assert.throws(() => checkCoverage(withoutLinux, covered), /required source role missing/);
+  // Removing the frotz source leaves dfrotz with no corresponding source: must fail.
+  const withoutFrotz = { ...release, assets: release.assets.filter((asset) => asset.file !== 'frotz-2.55.tar.gz') };
+  assert.throws(() => checkCoverage(withoutFrotz, covered), /required source role missing/);
   // Falsifying the covers list breaks the declaration link: must fail.
   const falsified = { ...release, assets: release.assets.map((asset) => asset.file === 'busybox-1.37.0.tar.bz2' ? { ...asset, covers: ['other'] } : asset) };
   assert.throws(() => checkCoverage(falsified, covered), /must declare coverage/);

@@ -12,5 +12,8 @@ test('zork runs the Zork I story file in the guest', async ({ page }) => {
   await typeInTerminal(page, 'quit');
   await expect.poll(() => readTerminal(page), { timeout: 20_000 }).toContain('affirmative');
   await typeInTerminal(page, 'y');
-  await expect.poll(() => readTerminal(page), { timeout: 20_000 }).toMatch(/~ \$ /m);
+  // A unique post-exit command proves the shell took over again; a bare
+  // prompt match could hit a stale prompt left above the game output.
+  await typeInTerminal(page, 'echo zork-exit-ok');
+  await expect.poll(() => readTerminal(page), { timeout: 20_000 }).toMatch(/^zork-exit-ok$/m);
 });

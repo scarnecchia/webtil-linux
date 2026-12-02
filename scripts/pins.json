@@ -28,7 +28,7 @@
     "builder": "scripts/build-guest-image.mjs",
     "upstreamRecipe": "unkernel guest/distro/alpine/build.sh (pinned source archive) with dfrotz and Zork I added",
     "size": 4206592,
-    "sha256": "0a76be9e695adecedc829d0b4d6daea9f5c7a82e1954f03a15764012e8bd1fdb",
+    "sha256": "640278982b6e847f7aeb9c27e48f6d3284896fd95a841dd842defebad9508bec",
     "minirootfs": {
       "name": "alpine-minirootfs-3.24.4-aarch64.tar.gz",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/alpine-minirootfs-3.24.4-aarch64.tar.gz",
