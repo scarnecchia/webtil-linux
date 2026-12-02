@@ -1,0 +1,7 @@
+node_modules/
+dist-tile/
+.cache/
+.pins-cache/
+test-results/
+playwright-report/
+*.log

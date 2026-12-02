@@ -1,0 +1,23 @@
+{
+  "name": "webtil-linux",
+  "version": "1.0.0",
+  "description": "A sandboxed Linux (Alpine on the unkernel WASM kernel) web tile proof of concept",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-tile.mjs",
+    "check": "node scripts/check-tile.mjs",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@atcute/cbor": "2.3.8",
+    "@atcute/cid": "2.5.0",
+    "@atproto/api": "0.32.11",
+    "@dasl/atile": "3.0.1",
+    "@playwright/test": "1.65.2",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "express": "5.3.0",
+    "multiformats": "13.4.2"
+  }
+}

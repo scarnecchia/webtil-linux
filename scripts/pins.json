@@ -1,0 +1,69 @@
+{
+  "unkernel": {
+    "version": "0.3.0-261130-3ef745b",
+    "url": "https://registry.npmjs.org/unkernel/-/unkernel-0.3.0-261130-3ef745b.tgz",
+    "integrity": "sha512-ukgZqrvkXCq6Z1vEx1c6lbxme8D87pvbTHEXZ9eAPqklg2GkoA6joi2IBydoV/2Z4MgYwPIJV8uOQY3FwDLIPA==",
+    "sha256": "5c1c7de2663a6ef5a66ac527c8e5eb6cbc2b815f0f5d8d08a0f6275dab77ee90",
+    "size": 6474628,
+    "prefix": "package/",
+    "license": "MIT AND GPL-2.0-only",
+    "upstream": "https://github.com/pithings/unkernel",
+    "files": {
+      "dist/web.mjs": {
+        "size": 681149,
+        "sha256": "525ee66c4c0126d8d8a4d075662e07b81b2a60f6b303c77833b1f0e30fdb8633"
+      },
+      "dist/_chunks/core.mjs": {
+        "size": 1067983,
+        "sha256": "01e2ca81cb67d226c56673fd76ec778cbf0cf294297ecdd1c8fbe689441c4e7c"
+      },
+      "dist/unkernel.wasm": {
+        "size": 12692003,
+        "sha256": "a0a4efd7c0d321fab7fb1d287659550586fc7aad0cd41c645fe0e3f090ba12ab"
+      }
+    }
+  },
+  "distro": {
+    "name": "alpine",
+    "url": "https://github.com/pithings/unkernel/releases/download/v0.3.0-261130-3ef745b/alpine.erofs",
+    "tag": "v0.3.0-261130-3ef745b",
+    "sha256": "b7f5c84d35dbcb999a8b59e57928fc3411e5f153d7cbf8422dd8efee60da15af",
+    "size": 4046848
+  },
+  "xterm": {
+    "name": "@xterm/xterm",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@xterm/xterm/-/xterm-6.0.0.tgz",
+    "integrity": "sha512-TQwDdQGtwwDt+2cgKDLn0IRaSxYu1tSUjgKarSDkUM0ZNiSRXFpjxEsvc/Zgc5kq5omJ+V0a8/kIM2WD3sMOYg==",
+    "sha256": "908e66e04af6c8dc6b00dd3b54de088e2e81e5ed866284fd6c2fb3c2d1c7a3f6",
+    "size": 1418562,
+    "prefix": "package/",
+    "license": "MIT",
+    "files": {
+      "lib/xterm.mjs": {
+        "size": 344970,
+        "sha256": "b336ec65a086c056d4804b3d4c2347da5663d3f23c3f25be866467bd8857ad59"
+      },
+      "css/xterm.css": {
+        "size": 7112,
+        "sha256": "854a7c0fb70e8b1a083c16797ab827299fb18744f5ad34f227b48337e33293c6"
+      }
+    }
+  },
+  "addonFit": {
+    "name": "@xterm/addon-fit",
+    "version": "0.11.0",
+    "url": "https://registry.npmjs.org/@xterm/addon-fit/-/addon-fit-0.11.0.tgz",
+    "integrity": "sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g==",
+    "sha256": "26003b4517a132b64e4ff228fd88a5fda3fff5e606c76093f6dcff772e9ecec0",
+    "size": 5488,
+    "prefix": "package/",
+    "license": "MIT",
+    "files": {
+      "lib/addon-fit.mjs": {
+        "size": 1967,
+        "sha256": "2d87e1bddc73be9111de8beee5370c3bb7aac9c94e18e6f245f02ca741ef1769"
+      }
+    }
+  }
+}

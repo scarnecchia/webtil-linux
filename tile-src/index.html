@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>webtil-linux · Alpine Linux in a tile</title>
+  <link rel="stylesheet" href="/vendor/xterm/xterm.css">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/tile.js"></script>
+</head>
+<body>
+  <main id="tile" data-state="booting" aria-busy="true">
+    <header>
+      <div class="title-row"><h1>webtil-linux</h1><span class="subtitle">Alpine Linux · unkernel WASM kernel, entirely inside this tile</span></div>
+      <div class="status-row">
+        <p id="status" role="status" aria-live="polite">Booting Linux… ~19 MB (18.1 MiB) first load</p>
+      </div>
+    </header>
+
+    <section id="unsupported" aria-labelledby="unsupported-title" hidden>
+      <h2 id="unsupported-title">This browser can't run Linux here</h2>
+      <p>Booting the kernel needs WebAssembly plus JavaScript promise integration (JSPI), which this browser lacks.</p>
+      <ul id="unsupported-reasons"></ul>
+      <p>Try a current desktop Chrome, Firefox, or Safari.</p>
+    </section>
+
+    <section id="fallback" aria-labelledby="fallback-title" hidden>
+      <h2 id="fallback-title">Not live · Linux did not start</h2>
+      <p>The guest could not boot, so there is no live shell in this tile. Normally this tile runs Alpine Linux
+         (a real user space on the unkernel WebAssembly kernel) fully inside the tile sandbox.</p>
+      <dl>
+        <div><dt>Distro</dt><dd>Alpine Linux (pinned erofs image)</dd></div>
+        <div><dt>Kernel</dt><dd>unkernel WASM kernel, Linux 7.x port</dd></div>
+      </dl>
+      <p>Reload the tile to try starting Linux again.</p>
+    </section>
+
+    <section id="term-panel" aria-label="Alpine shell terminal">
+      <div id="terminal" role="textbox" aria-label="Alpine shell terminal" tabindex="0"></div>
+      <p id="guest-notes">No network in the guest, so apk installs fail. Guest state resets when the tile reloads.
+        A runaway guest command can only be stopped by closing the tile.</p>
+    </section>
+    <noscript><p class="error">JavaScript is required to boot Linux in this tile.</p></noscript>
+  </main>
+</body>
+</html>
