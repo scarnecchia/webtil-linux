@@ -41,6 +41,7 @@ fitTerminal();
 let worker = null;
 let ready = false;
 let failed = false;
+let sessionEnded = false;
 let bootTimer;
 
 function setStatus(text, isError = false) {
@@ -99,13 +100,20 @@ function handleWorkerMessage(event) {
       setStatus(message.label ?? 'Booting Linux…');
       break;
     case 'ready': {
+      // A ready that trails an already-ended session is stale; never
+      // re-enable input or advertise a live shell after exit.
+      if (sessionEnded || failed) break;
       ready = true;
       clearTimeout(bootTimer);
       tile.dataset.state = 'ready';
       tile.setAttribute('aria-busy', 'false');
       termPanel.hidden = false;
       terminal.options.disableStdin = false;
+      // Apply any geometry that changed while booting and push the resulting
+      // size to the guest — the boot message carries the pre-boot dimensions,
+      // and changing xterm's size does not re-trigger the host ResizeObserver.
       fitTerminal();
+      worker?.postMessage({ type: 'resize', ...terminalSize() });
       setStatus('Alpine ready — interactive shell below. Click the terminal and type.');
       terminal.focus();
       break;
@@ -114,8 +122,10 @@ function handleWorkerMessage(event) {
       terminal.write(message.bytes);
       break;
     case 'exited': {
+      sessionEnded = true;
       ready = false;
       terminal.options.disableStdin = true;
+      tile.dataset.state = 'ended';
       const end = message.end ?? {};
       const detail = end.type === 'exit' ? `exit code ${end.code}`
         : end.type === 'signal' ? `signal ${end.signal}`

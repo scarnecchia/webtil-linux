@@ -65,10 +65,10 @@ Local checks do not replace a check in the real tile runtime.
 Run the Node.js tests:
 
 ```sh
-node --test test/*.test.mjs
+node --test test/distro-device.test.mjs test/build-preflight.test.mjs test/publish-tile.test.mjs test/post-tile.test.mjs test/compliance.test.mjs
 ```
 
-These cover distro-device, build-preflight, publish-tile, post-tile, and compliance behavior.
+These cover distro-device, build-preflight, publish-tile, post-tile, and compliance behavior. Compliance re-downloads the public source-release assets.
 
 Run the browser tests:
 

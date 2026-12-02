@@ -73,6 +73,9 @@ export async function checkTile(directory = join(ROOT, 'dist-tile')) {
   assert.equal(distroBytes.length, pins.distro.size, 'distro size');
   assert.equal(sha256(distroBytes), pins.distro.sha256, 'distro checksum');
   expectedFiles.push('distros/alpine.erofs');
+  const distroIndex = JSON.parse(await readFile(join(directory, 'distros/index.json'), 'utf8'));
+  assert.deepEqual(distroIndex, { size: pins.distro.size, sha256: pins.distro.sha256 }, 'distro integrity index');
+  expectedFiles.push('distros/index.json');
 
   const kernelPin = pins.unkernel.files['dist/unkernel.wasm'];
   const index = JSON.parse(await readFile(join(directory, 'unkernel/parts.json'), 'utf8'));

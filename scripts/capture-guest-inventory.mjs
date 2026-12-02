@@ -8,7 +8,7 @@
 // The tile's own worker is wrapped route-side: the appended code shares the
 // worker's module scope, so it can call the booted kernel's exec() directly
 // — no production test hook needed.
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
@@ -18,6 +18,7 @@ import { chromium } from '@playwright/test';
 const ROOT = resolve(new URL('..', import.meta.url).pathname);
 const PORT = 4399;
 const BASE = `http://127.0.0.1:${PORT}`;
+const pins = JSON.parse(await readFile(join(ROOT, 'scripts/pins.json'), 'utf8'));
 
 function parseInstalledDb(text) {
   const packages = [];
@@ -86,6 +87,7 @@ void __captureInventory();
   const fixture = {
     capturedAt: new Date().toISOString().slice(0, 10),
     image,
+    imageSha256: pins.distro.sha256,
     source: '/lib/apk/db/installed, read from the booted guest via kernel.exec',
     packages,
   };

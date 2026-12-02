@@ -5,7 +5,6 @@ async function terminalText(page) {
 }
 
 test('Linux boots under the tile policy and the welcome script renders', async ({ page }) => {
-  const violations = [];
   const pageErrors = [];
   const consoleLines = [];
   await page.addInitScript(() => {
@@ -29,6 +28,6 @@ test('Linux boots under the tile policy and the welcome script renders', async (
   expect(output).toMatch(/\b\d+\.\d+\.\d+\b/);
   expect(await page.evaluate(() => globalThis.crossOriginIsolated)).toBe(false);
   expect(await page.evaluate(() => globalThis.tilePolicyViolations)).toEqual([]);
-  expect(violations).toEqual([]);
+  expect(pageErrors).toEqual([]);
   expect(consoleLines.filter((line) => line.includes('Refused to'))).toEqual([]);
 });

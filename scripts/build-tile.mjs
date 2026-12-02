@@ -2,8 +2,8 @@
 // CLI orchestration includes validation exercised through injected dependencies.
 // Builds dist-tile/ from tile-src/ plus pinned, hash-verified upstream files.
 // Abort on any checksum mismatch; there is no CDN fallback.
-import { createHash } from 'node:crypto';
-import { copyFile, cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { copyFile, cp, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,7 +33,11 @@ function integrityMatches(bytes, integrity) {
 
 // Download-or-load a pinned source artifact, then verify size, SHA-256, and
 // (for npm tarballs) the registry integrity header. The .cache copy is
-// re-verified on every build; a mismatch aborts the build.
+// re-verified on every build; a mismatch aborts the build. Downloads land in
+// a unique temporary file and rename into place, so concurrent readers never
+// see a partial cache entry. Returns BOTH the verified bytes and the cache
+// path: callers must consume the bytes (or extract from a private copy of
+// them), never re-read the mutable cache path.
 async function pinnedBytes(source, cacheName, label) {
   const archive = join(ROOT, '.cache', cacheName);
   await mkdir(dirname(archive), { recursive: true });
@@ -45,7 +49,9 @@ async function pinnedBytes(source, cacheName, label) {
     const response = await fetch(source.url);
     if (!response.ok) throw new Error(`${label} download returned ${response.status}`);
     bytes = Buffer.from(await response.arrayBuffer());
-    await writeFile(archive, bytes);
+    const temp = `${archive}.${randomUUID()}.tmp`;
+    await writeFile(temp, bytes);
+    await rename(temp, archive);
   }
   if (bytes.length !== source.size || sha256(bytes) !== source.sha256) {
     throw new Error(`${label} checksum mismatch`);
@@ -53,7 +59,7 @@ async function pinnedBytes(source, cacheName, label) {
   if (source.integrity !== undefined && !integrityMatches(bytes, source.integrity)) {
     throw new Error(`${label} integrity mismatch`);
   }
-  return archive;
+  return { archive, bytes };
 }
 
 function extractTar(archive, staging, prefix) {
@@ -227,14 +233,22 @@ export async function buildTile(output = join(ROOT, 'dist-tile')) {
   for (const [key, source, cacheName] of sources) {
     archives[key] = await pinnedBytes(source, cacheName, `${source.name ?? key} tarball`);
   }
-  const distroArchive = await pinnedBytes(pins.distro, 'alpine.erofs', 'alpine.erofs distro image');
+  const distro = await pinnedBytes(pins.distro, 'alpine.erofs', 'alpine.erofs distro image');
 
   const staging = await mkdtemp(join(tmpdir(), 'webtil-linux-build-'));
   try {
+    // Extract from private copies of the verified bytes so a concurrent cache
+    // replacement can never swap content between validation and extraction.
+    const privateArchives = {};
+    for (const [key, pinned] of Object.entries(archives)) {
+      const privatePath = join(staging, `${key}.tgz`);
+      await writeFile(privatePath, pinned.bytes);
+      privateArchives[key] = privatePath;
+    }
     const extracted = {
-      unkernel: extractTar(archives.unkernel, staging, 'package/'),
-      xterm: extractTar(archives.xterm, join(staging, 'xterm'), 'package/'),
-      addonFit: extractTar(archives.addonFit, join(staging, 'addon-fit'), 'package/'),
+      unkernel: extractTar(privateArchives.unkernel, staging, 'package/'),
+      xterm: extractTar(privateArchives.xterm, join(staging, 'xterm'), 'package/'),
+      addonFit: extractTar(privateArchives.addonFit, join(staging, 'addon-fit'), 'package/'),
     };
     // Per-file verification of exactly the files this build vendors.
     for (const [key, source] of [['unkernel', pins.unkernel], ['xterm', pins.xterm], ['addonFit', pins.addonFit]]) {
@@ -247,7 +261,7 @@ export async function buildTile(output = join(ROOT, 'dist-tile')) {
         }
       }
     }
-    const distroBytes = await readFile(distroArchive);
+    const distroBytes = distro.bytes;
 
     const target = resolve(output);
     if (target === ROOT || !target.startsWith(`${ROOT}/`)) throw new Error('output must be a child of the project directory');
@@ -262,6 +276,12 @@ export async function buildTile(output = join(ROOT, 'dist-tile')) {
 
     await mkdir(join(target, 'distros'), { recursive: true });
     await writeFile(join(target, 'distros/alpine.erofs'), distroBytes);
+    // Runtime integrity metadata: the worker re-verifies the fetched image's
+    // SHA-256 against this index before booting.
+    await writeFile(join(target, 'distros/index.json'), `${JSON.stringify({
+      size: pins.distro.size,
+      sha256: pins.distro.sha256,
+    }, null, 2)}\n`);
 
     await mkdir(join(target, 'vendor/xterm'), { recursive: true });
     await copyFile(join(extracted.xterm, 'lib/xterm.mjs'), join(target, 'vendor/xterm/xterm.mjs'));

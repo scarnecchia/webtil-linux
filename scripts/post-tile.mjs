@@ -111,7 +111,17 @@ export async function main(args = process.argv.slice(2), dependencies = {}) {
       throw new Error(`post creation failed or its result is uncertain. Inspect ${postUri} with --verify-only before retrying`);
     }
   }
-  const saved = await getRecord(COLLECTION, values.rkey, fetchImpl);
+  let saved;
+  try {
+    saved = await getRecord(COLLECTION, values.rkey, fetchImpl);
+  } catch (error) {
+    if (values.publish) {
+      // The write may have succeeded even when this read failed; the record is
+      // public and keyed, so recovery is a read-back, never another write.
+      throw new Error(`post read-back failed after the write attempt. Inspect ${postUri} with --verify-only before retrying`);
+    }
+    throw error;
+  }
   assert(saved.uri === postUri && saved.value?.$type === COLLECTION, 'post read returned an unexpected record');
   assert(saved.value.embed?.$type === 'app.bsky.embed.external', 'post is missing the external embed');
   assert.deepEqual(saved.value.embed.external, external, 'post external embed does not match the verified tile');
