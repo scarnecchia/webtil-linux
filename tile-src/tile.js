@@ -34,6 +34,9 @@ const fit = new FitAddon();
 terminal.loadAddon(fit);
 terminal.open(terminalHost);
 terminal.options.disableStdin = true;
+// Fit before boot so the guest console starts at the real tile box size,
+// not xterm's 80x24 construction defaults.
+fitTerminal();
 
 let worker = null;
 let ready = false;
@@ -135,6 +138,11 @@ function handleWorkerMessage(event) {
 
 terminalHost.addEventListener('click', () => {
   if (ready) terminal.focus();
+});
+
+// Keystrokes flow terminal → worker → guest pty; the pty accepts UTF-8 strings.
+terminal.onData((text) => {
+  if (ready && worker) worker.postMessage({ type: 'input', text });
 });
 
 new ResizeObserver(() => {

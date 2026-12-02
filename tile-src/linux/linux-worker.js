@@ -132,12 +132,16 @@ async function boot(options) {
     });
     pty = await kernel.spawn('/bin/sh', ['-i'], { cols: options.cols, rows: options.rows });
     const runPtyDone = runPty();
-    post({ type: 'ready' });
+    // The welcome is typed through the real pty before 'ready': a ready tile
+    // has a settled prompt, so anything typed afterwards cannot interleave
+    // with the scripted commands.
     for (const command of WELCOME_COMMANDS) {
       await sleep(500);
       if (!pty) return;
       await pty.write(command + '\n');
     }
+    await sleep(400);
+    post({ type: 'ready' });
     await runPtyDone;
   } catch (error) {
     post({ type: 'boot-failed', message: error?.message ?? String(error) });
