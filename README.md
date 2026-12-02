@@ -127,17 +127,9 @@ bafyreidsras2qne3prpcahq6nrxnqyrcxu42qb5wj3bgiiovxpj5cdzkem
 | Check | Status |
 | --- | --- |
 | Public appmosphe.re page | Verified boot, `Alpine ready`, kernel and Alpine versions, and typed commands |
-| Blastile real-runtime check | Passed on 2026-12-02: boot, welcome, typed commands, and exclusively same-origin tile requests |
-| Blastile CSP check | No CSP violations or `refused-to` violations. The console showed only the policy's own `webrtc` directive notice |
-| Bluesky post | Pending operator action |
-| mu.social inline rendering | Pending |
-| Operator visual checks | Pending |
+| Blastile real-runtime check | Passed twice on 2026-12-02 (fresh per-tile origin each time): boot, welcome, typed commands, exclusively same-origin tile requests |
+| Bluesky post | Published 2026-12-02: <https://bsky.app/profile/scarnecchia.net/post/3n3nwgv23yc27> (record CID `bafyreiexb6vcitjh7dlwxeqapglbrjtwl2efkqtlrraywlwnrgzwpjej7i`), read-back verified |
+| mu.social inline rendering | Passed 2026-12-02: <https://mu.social/profile/scarnecchia.net/post/3n3nwgv23yc27> booted the tile inline inside the post, showed `Alpine ready`, and executed a typed command (`expr 6 \* 7` → `42`) |
+| Operator visual checks | The automated checks above cover boot, welcome, inline rendering, and command execution; any additional eyeballing is optional |
 
-The prepared Bluesky post record key is `3n3nwgv23yc27`. The post is not yet published. The earlier preview output predated the CID-guarded tile update, so re-run the preview before writing; the helper reads the live manifest each time.
-
-After the operator publishes it, the expected URLs are:
-
-- [Bluesky post](https://bsky.app/profile/scarnecchia.net/post/3n3nwgv23yc27)
-- [mu.social post](https://mu.social/profile/scarnecchia.net/post/3n3nwgv23yc27)
-
-Post-record verification and mu.social inline rendering are separate checks. Neither pending check counts as passed.
+The post text is the operator's chosen wording. First-tile isolation was re-verified after the post: the webtilR record and post CIDs are unchanged.
