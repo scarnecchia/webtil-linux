@@ -121,7 +121,7 @@ at://did:plc:uyqnubfj3qlho6psy6uvvt6u/ing.dasl.masl/3n3nweentic2q
 Its manifest CID is:
 
 ```text
-bafyreifpmlkq4ozw7mccmniolfwgvnr7k2473ktntfrg4nbb7vcxn4gwjq
+bafyreidsras2qne3prpcahq6nrxnqyrcxu42qb5wj3bgiiovxpj5cdzkem
 ```
 
 | Check | Status |
@@ -133,7 +133,7 @@ bafyreifpmlkq4ozw7mccmniolfwgvnr7k2473ktntfrg4nbb7vcxn4gwjq
 | mu.social inline rendering | Pending |
 | Operator visual checks | Pending |
 
-The prepared Bluesky post record key is `3n3nwgv23yc27`. The post is not yet published.
+The prepared Bluesky post record key is `3n3nwgv23yc27`. The post is not yet published. The earlier preview output predated the CID-guarded tile update, so re-run the preview before writing; the helper reads the live manifest each time.
 
 After the operator publishes it, the expected URLs are:
 
