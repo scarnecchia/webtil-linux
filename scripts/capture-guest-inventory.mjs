@@ -5,9 +5,9 @@
 // what the tile distributes and defines which components need
 // corresponding-source artifacts (AC.10).
 //
-// The tile's own worker is wrapped route-side (the webtilR pattern): the
-// appended code shares the worker's module scope, so it can call the
-// booted kernel's exec() directly — no production test hook needed.
+// The tile's own worker is wrapped route-side: the appended code shares the
+// worker's module scope, so it can call the booted kernel's exec() directly
+// — no production test hook needed.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';

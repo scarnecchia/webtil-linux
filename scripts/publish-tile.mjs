@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // pattern: Mixed (unavoidable)
 // CLI orchestration includes validation exercised through injected dependencies.
-// Adapted from the proven webtilR publisher; behavior is unchanged. This
-// repo never touches webtilR records: create mode always selects a NEW key.
+// Adapted from the proven webtilR publisher; behavior is unchanged. Default
+// is create-only (a NEW record key — this repo never touches webtilR
+// records); --expected-record-cid enables a CID-guarded update at the same
+// key, reserved for later re-publishes of this tile.
 import * as fs from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';

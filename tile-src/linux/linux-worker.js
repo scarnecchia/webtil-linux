@@ -16,6 +16,9 @@
 // - The distro image is fetched whole (one same-origin GET) and served from
 //   memory through distro-device.js, because an http(s)-URL distro is read
 //   lazily with HTTP Range requests that the tile host does not guarantee.
+// - No `net` option is passed and every fetch here targets a same-origin
+//   tile path; test/no-egress.test.mjs asserts that across boot and
+//   interaction.
 import { MemoryBlockDevice } from './distro-device.js';
 
 const KERNEL_INDEX = '/unkernel/parts.json';

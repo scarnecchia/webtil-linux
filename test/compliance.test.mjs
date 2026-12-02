@@ -1,7 +1,8 @@
 // AC.10: complete corresponding source is publicly delivered BEFORE
-// publication. This test blocks publishing while anything is missing; it is
-// expected to stay red until scripts/source-release.json pins the release
-// and the release assets are actually retrievable.
+// publication. These checks enforce the source-release pins, the coverage of
+// every GPL guest package, and public retrieval by download + hash; the
+// publication procedure is gated on this suite passing. It stays red until
+// scripts/source-release.json pins the release.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
