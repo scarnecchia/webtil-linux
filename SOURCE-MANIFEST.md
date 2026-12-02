@@ -193,9 +193,17 @@ as source in the corresponding-source release (see next section).
 
 ## Corresponding-source release (GPL compliance)
 
-PENDING: scripts/source-release.json is not pinned yet.
-Publication is blocked until the release exists and this section lists
-each asset with its verified hash (test/compliance.test.mjs enforces it).
+Release URL: https://github.com/scarnecchia/webtil-linux/releases/tag/corresponding-source-v1
+
+| Asset | Component | sha256 | Bytes | Build/install |
+| --- | --- | --- | --- | --- |
+| unkernel-src-v0.3.0-261130-3ef745b.tar.gz | unkernel port: kernel patches, build scripts, guest build (upstream tag archive) | 00df2f9f374e876577b256b8826fdc5ad99c82b262da0e66210b2d107747f50e | 4113778 | Build the kernel per the archive's kernel.md and guest/base/build.sh: apply kernel/patches/linux/*.patch (42 patches) onto the pristine linux-7.3.4.tar.xz tree, then build with the archive's pinned toolchain recipes; guest/base/build.sh assembles the base initramfs from busybox-static and builds dist/unkernel.wasm. |
+| linux-7.3.4.tar.xz | Linux v7.3.4 stable source from kernel.org (pristine base of the unkernel kernel bundle) | b11b6df8295e8e991ff040b71aaa4994a8b55caa23b6b092907f195b5840fd1f | 162439264 | Unpack, apply the unkernel tag archive's kernel/patches/linux patches in order, then follow the archive's kernel.md build instructions (wasm arch defconfig; the shipped dist/unkernel.wasm is the upstream build product of exactly this base plus those patches). |
+| busybox-1.37.0.tar.bz2 | BusyBox 1.37.0 source (busybox, busybox-binsh, ssl_client guest packages; sha512-verified against aports v3.24.4 main/busybox APKBUILD) | 3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4 | 2565764 | Unpack, apply the main/busybox/*.patch series from the aports snapshot in APKBUILD order, then build with the APKBUILD's prepare/build functions (defconfig + the pinned config fragments); abuild or manual make reproduces the guest's busybox 1.37.0-r31 binaries. |
+| aports-v3.24.4.tar.gz | Alpine aports at tag v3.24.4: APKBUILDs and patches for every guest package (busybox, apk-tools, musl, pax-utils/scanelf, alpine-baselayout; alpine-baselayout's entire source lives in its APKBUILD directory) | 1c458f143d01176032644ade0248fe567e37db25df52a2069a6763c37d7f619c | 14103078 | Each main/<pkg>/APKBUILD carries the exact pins (pkgver/pkgrel, source URLs, sha512 checksums, patches, and build/install steps); build with abuild per Alpine's aports documentation. |
+| apk-tools-v3.0.9-regenerated.tar.gz | apk-tools v3.0.9 source (apk-tools and libapk guest packages), deterministic git archive of upstream tag v3.0.9 | 90cbdee455ad8354dde1680a8e356e17b49a9eb5d0b1c034bc0d004b36891b13 | 394384 | Source tree of upstream tag v3.0.9 (commit f419028ee18aabcfb405400f899572fb0a949331), archived with git archive --prefix=apk-tools-v3.0.9/. Regenerated because upstream on-the-fly forge archives are not byte-stable; verify against the APKBUILD's content pins and build with main/apk-tools/APKBUILD from the aports snapshot. |
+| musl-1.2.6.tar.gz | musl 1.2.6 source (musl-utils guest package; sha512-verified against aports v3.24.4 main/musl APKBUILD) | d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a | 1082499 | Unpack, apply the main/musl/*.patch series from the aports snapshot, build per the APKBUILD (configure --prefix=/usr, the bundled ldconfig/getconf/getent helpers build from the APKBUILD directory sources). |
+| pax-utils-1.3.9.tar.xz | pax-utils 1.3.9 source (scanelf guest package; sha512-verified against aports v3.24.4 main/pax-utils APKBUILD) | 7409f246b3c59b3e2d459d2232a6f7374469637ae6cf616c115b8d5830cab840 | 123560 | Build with meson per the APKBUILD (-Duse_seccomp=false and the APKBUILD's options); install scanelf into the guest layout. |
 
 ## Build provenance
 

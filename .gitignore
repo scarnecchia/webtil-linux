@@ -5,3 +5,4 @@ dist-tile/
 test-results/
 playwright-report/
 *.log
+.source-cache/
