@@ -148,6 +148,27 @@ test('post read-back mismatch cannot report verification success', async t => {
   assert.ok(!f.logs.some(line => line.startsWith('Post record verified')));
 });
 
+test('a read-back transport failure after a write carries same-key recovery guidance', async t => {
+  const f = await fixture(t);
+  const read = f.dependencies.fetch;
+  let writes = 0;
+  f.dependencies.fetch = async (url, init) => {
+    await read(url, init);
+    const isPost = url.searchParams.get('collection') === 'app.bsky.feed.post';
+    if (isPost) throw new Error('network blackhole diagnostic');
+    return read(url, init);
+  };
+  f.agent.com.atproto.repo.createRecord = async input => { writes += 1; return { data: { uri: postUri } }; };
+  await assert.rejects(main(publish, f.dependencies), error => {
+    assert.match(error.message, /read-back failed after the write attempt.*--verify-only/);
+    assert.ok(error.message.includes(postUri));
+    assert.ok(!error.message.includes('blackhole'));
+    return true;
+  });
+  assert.equal(writes, 1);
+  assert.ok(!f.logs.some(line => line.startsWith('Post record verified')));
+});
+
 test('preview embed carries the new tile record URI and manifest CID', async t => {
   const f = await fixture(t);
   await main(args, f.dependencies);

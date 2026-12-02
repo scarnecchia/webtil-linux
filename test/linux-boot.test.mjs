@@ -5,7 +5,6 @@ async function terminalText(page) {
 }
 
 test('Linux boots under the tile policy and the welcome script renders', async ({ page }) => {
-  const violations = [];
   const pageErrors = [];
   const consoleLines = [];
   await page.addInitScript(() => {
@@ -25,10 +24,10 @@ test('Linux boots under the tile policy and the welcome script renders', async (
   const output = await terminalText(page);
   // uname -a from the scripted welcome: a Linux kernel identity line.
   expect(output).toMatch(/Linux .*Linux/i);
-  // cat /etc/alpine-release: a pinned Alpine semver line.
+  // cat /etc/alpine-release: a semantic-version line from the guest.
   expect(output).toMatch(/\b\d+\.\d+\.\d+\b/);
   expect(await page.evaluate(() => globalThis.crossOriginIsolated)).toBe(false);
   expect(await page.evaluate(() => globalThis.tilePolicyViolations)).toEqual([]);
-  expect(violations).toEqual([]);
+  expect(pageErrors).toEqual([]);
   expect(consoleLines.filter((line) => line.includes('Refused to'))).toEqual([]);
 });

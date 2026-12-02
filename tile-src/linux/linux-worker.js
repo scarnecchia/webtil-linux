@@ -16,15 +16,19 @@
 // - The distro image is fetched whole (one same-origin GET) and served from
 //   memory through distro-device.js, because an http(s)-URL distro is read
 //   lazily with HTTP Range requests that the tile host does not guarantee.
+// - No `net` option is passed and every fetch here targets a same-origin
+//   tile path; test/no-egress.test.mjs asserts that across boot and
+//   interaction.
 import { MemoryBlockDevice } from './distro-device.js';
 
 const KERNEL_INDEX = '/unkernel/parts.json';
+const DISTRO_INDEX = '/distros/index.json';
 const DISTRO_URL = '/distros/alpine.erofs';
-const DISTRO_EXPECTED_BYTES = 4_046_848; // pins.json distro.size; re-verified by sha256 below.
 
 let booted = false;
 let kernel = null;
 let pty = null;
+let sessionEnded = false;
 
 function post(message, transfer) {
   postMessage(message, transfer ?? []);
@@ -60,12 +64,18 @@ async function fetchKernelBytes() {
 }
 
 async function fetchDistroBytes() {
+  const indexResponse = await fetch(DISTRO_INDEX);
+  if (!indexResponse.ok) throw new Error(`${DISTRO_INDEX} returned ${indexResponse.status}`);
+  const index = await indexResponse.json();
   const response = await fetch(DISTRO_URL);
   if (!response.ok) throw new Error(`${DISTRO_URL} returned ${response.status}`);
   const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length !== DISTRO_EXPECTED_BYTES) {
+  if (bytes.length !== index.size) {
     throw new Error(`distro image size mismatch: ${bytes.length}`);
   }
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (hex !== index.sha256) throw new Error('distro image SHA-256 mismatch');
   return bytes;
 }
 
@@ -101,6 +111,7 @@ async function runPty() {
     }
   } finally {
     // The pty ends with the session (exit, signal, close, or kernel exit).
+    sessionEnded = true;
     let end;
     try { end = await pty.ended; } catch (error) { end = { type: 'error', message: error?.message ?? String(error) }; }
     post({ type: 'exited', end });
@@ -132,15 +143,16 @@ async function boot(options) {
     });
     pty = await kernel.spawn('/bin/sh', ['-i'], { cols: options.cols, rows: options.rows });
     const runPtyDone = runPty();
-    // The welcome is typed through the real pty before 'ready': a ready tile
-    // has a settled prompt, so anything typed afterwards cannot interleave
-    // with the scripted commands.
+    // The welcome is typed through the real pty before 'ready': the welcome
+    // commands are submitted before the main thread enables input, so user
+    // keystrokes cannot interleave with them.
     for (const command of WELCOME_COMMANDS) {
       await sleep(500);
-      if (!pty) return;
+      if (!pty || sessionEnded) return;
       await pty.write(command + '\n');
     }
     await sleep(400);
+    if (sessionEnded) return;
     post({ type: 'ready' });
     await runPtyDone;
   } catch (error) {
